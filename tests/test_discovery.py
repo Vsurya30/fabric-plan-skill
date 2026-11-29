@@ -6,6 +6,7 @@ import copy
 import io
 import json
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -20,6 +21,20 @@ from runtime.scope import prepare_scope
 from runtime.workflow import preflight, SUPPORTED
 
 ROOT=Path(__file__).resolve().parents[1]
+SECOND_HOP = re.compile(r'(?i)(?:[\w/-]+\.md\b|plan\.py (?:discover|reference)\b)')
+SHARED_AUTH_LINK = re.compile(r'\[[^\]]+\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)')
+# Standalone skill: no guide may link to another skill's documents.
+SHARED_AUTH_TARGETS = {}
+
+
+def strip_shared_auth_links(document, text):
+    allowed = SHARED_AUTH_TARGETS.get(document.relative_to(ROOT / 'references').as_posix(), set())
+
+    def replace(match):
+        target = match.group(1).partition('#')[0]
+        return '' if target in allowed else match.group(0)
+
+    return SHARED_AUTH_LINK.sub(replace, text)
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -38,7 +53,7 @@ class DiscoveryTests(unittest.TestCase):
                 plan.main()
             text = (root / file).read_text(encoding='utf-8-sig')
             self.assertEqual(out.getvalue().strip(), text.strip())
-            self.assertNotRegex(text, r'(?i)(?:[\w/-]+\.md\b|plan\.py (?:discover|reference)\b)')
+            self.assertNotRegex(strip_shared_auth_links(root / file, text), SECOND_HOP)
 
     def test_catalog_exposes_only_local_or_public_operations(self):
         data = catalog()

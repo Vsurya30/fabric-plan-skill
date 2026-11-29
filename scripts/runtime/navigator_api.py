@@ -38,11 +38,3 @@ def state(kind='BOOKMARK_TABS',*,page_target=None,bookmark_target=None,web_url=N
         if 'activeFill' in palette:a['fill']['fillColor']=palette['activeFill']
         if 'activeText' in palette:a['text']['fontColor']=palette['activeText'];a['icon']['color']=palette['activeText']
     return complete_defaults(s)
-
-def validate_targets(s,pages,bookmarks):
-    pages=set(pages);bookmarks=set(bookmarks);button=s['navigatorButtonState'];tabs=s['navigatorTabsState']
-    if button.get('pageDestinationId') is not None and button['pageDestinationId'] not in pages:raise ValueError('Missing page destination')
-    if button.get('bookmarkId') is not None and button['bookmarkId'] not in bookmarks:raise ValueError('Missing bookmark slug')
-    if not set(tabs.get('selectedPages',[]))<=pages or not set(tabs.get('hiddenBookmarks',[]))<=bookmarks:raise ValueError('Unresolved selector reference')
-    if s['type']=='BOOKMARK_TABS' and not bookmarks-set(tabs.get('hiddenBookmarks',[])):raise ValueError('Bookmark tabs require actual visible public bookmarks')
-    if s['type']=='PAGE_NAVIGATOR_TABS' and not pages:raise ValueError('Page tabs require actual pages')

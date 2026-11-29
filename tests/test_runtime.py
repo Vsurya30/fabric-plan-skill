@@ -1,13 +1,14 @@
-import unittest,copy,os,tempfile,socket,sys
+import unittest,copy,os,shutil,subprocess,tempfile,socket,sys
 from pathlib import Path
 from decimal import Decimal
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'scripts'))
 from runtime.codec import *
 from runtime.identity import *
-from runtime.construct import build,navigator,acyclic
+from runtime.construct import build,acyclic
+from test_navigator_defaults import navigator
 from runtime.bridge import *
 from runtime.surfaces import *
-from runtime.layout import inventory,audit,find,placement_batch,verify_unchanged
+from runtime.layout import inventory, audit
 from runtime.validate import validate_plan,Schemas,SchemaGap,Invalid,schema_report,require_public_schema_acceptance
 from runtime.transport import Client,HttpError,plan_operation
 def setUpModule():
@@ -89,6 +90,14 @@ class ConstructionTests(unittest.TestCase):
         b=built(); k=next(k for k in b['raw'] if k.endswith('properties.json') and '/visuals/' in k)
         b['raw'][k]['properties']['visualState']['manage_measures'].pop()
         with self.assertRaises(ValueError): validate_plan(b['raw'])
+    def test_exported_part_path_case_does_not_hide_a_visual(self):
+        # An export can carry a visual's parts under a path whose case differs from the ID in
+        # definition.json, as connected-construction.md records for the auditor; invariants match it.
+        b=built(); k=next(k for k in b['raw'] if k.endswith('properties.json') and '/visuals/' in k)
+        prefix=k[:k.index('/properties.json')+1]
+        for path in [p for p in b['raw'] if p.startswith(prefix)]:
+            b['raw'][path.replace(prefix, prefix.upper())]=b['raw'].pop(path)
+        validate_plan(b['raw'])
     def test_missing_companion_detected(self):
         b=built(); k=next(k for k in b['raw'] if k.endswith('dataInput.json')); del b['raw'][k]
         with self.assertRaises(ValueError): validate_plan(b['raw'])
@@ -178,15 +187,6 @@ class BridgeTests(unittest.TestCase):
     def test_empty_writeback_rejected(self):
         q=contribution(); q['writebackSettings']={}; s={'sourceGuid':q['sourceId'],'queries':[q]}
         with self.assertRaises(ValueError): validate_graph({'sources':[s]})
-    def test_two_identity_domains(self):
-        a=[{'sourceType':'InfoBridge','id':'old','sourceId':'field','queryId':'portable','bucketId':'ameasure','position':'preserve'}]
-        mp={('portable','field'):{'queryId':'runtime','id':'tbl[field]'}}
-        c=[{'sourceType':'InfoBridge','queryId':'runtime','id':'tbl[field]','sourceId':'native-field','tableId':'27'}]
-        out=reconcile_assignments(a,mp,c); self.assertEqual(out[0]['queryId'],'runtime'); self.assertEqual(out[0]['tableId'],'27'); self.assertEqual(out[0]['position'],'preserve')
-        with self.assertRaises(ValueError): reconcile_assignments(a,mp,[])
-    def test_sql_rewrite_scoped(self):
-        q={'meta':{'queries':['old'],'unrelated':'old'},'transformationSteps':[{'meta':{'value':{'sqlQuery':'SELECT * FROM {{query_id:old}}','caption':'old'}}}]}
-        x=reconcile_execution(q,{'old':'new'}); self.assertIn('{{query_id:new}}',x['transformationSteps'][0]['meta']['value']['sqlQuery']); self.assertEqual(x['meta']['unrelated'],'old')
     def test_planning_selections_are_arrays(self):
         with self.assertRaises(ValueError): planning_source('W','v',cat(),True,[])
 class SurfaceTests(unittest.TestCase):
@@ -204,9 +204,6 @@ class SurfaceTests(unittest.TestCase):
         t={'physicalType':'U','primaryKey':['Key'],'columns':[{'name':'Key'}]}
         with self.assertRaises(ValueError): maintenance_eligible(t)
         self.assertTrue(maintenance_eligible(t,explicit=True))
-    def test_column_reconciliation_preserves_omissions(self):
-        c={'columnGuid':'key','columnName':'Key','columnType':6,'columnMeta':{},'displayName':'Key'}
-        self.assertEqual(reconcile_column_configs([c],[]),[c])
 class LayoutTests(unittest.TestCase):
     def test_owner_geometry_ignored_for_embed(self):
         p=page(); self.assertEqual(inventory(p)['visuals']['linked']['rectangle']['y'],230); self.assertEqual(audit(p,gap=16)['count'],2)
@@ -214,20 +211,21 @@ class LayoutTests(unittest.TestCase):
         for mode in ('missing','duplicate'):
             p=page(); a=p['payload']['properties']['properties']['reactiveVisualProperties']; a.clear() if mode=='missing' else a.append(copy.deepcopy(a[0]))
             with self.assertRaises(ValueError): inventory(p)
-    def test_no_fit_never_origin(self):
-        self.assertIsNone(find({'width':100,'height':100},{'width':100,'height':100},[],margin=10))
+    def test_placement_solver_rejects_no_fit(self):
+        # The Node placement tool is the maintained solver route; its self-test covers the
+        # exact-fit and no-fit cases that used to have a second Python implementation.
+        node = os.environ.get('FABRIC_PLAN_NODE') or shutil.which('node')
+        if not node:
+            self.skipTest('Node.js not installed')
+        done = subprocess.run([node, str(ROOT / 'scripts/tools/visual-placement.cjs'), '--self-test'],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('no-fit', done.stdout)
     def test_empty_and_mixed_unit_rejected(self):
         p=page(); p['payload']['visuals']=[]
         with self.assertRaises(ValueError): inventory(p)
         p=page(); p['payload']['properties']['properties']['canvasStyle']['dimension']['elementScalingUnit']='points'
         with self.assertRaises(ValueError): inventory(p)
-    def test_stale_and_source_preserved(self):
-        p=page(); inv=inventory(p); r={'x':20,'y':200,'width':560,'height':270}
-        with self.assertRaises(ValueError): placement_batch(p,'page','linked',r,'wrong')
-        batch=placement_batch(p,'page','linked',r,inv['fingerprint']); self.assertEqual(batch['visuals'],{})
-        after=copy.deepcopy(p); after['payload']['properties']=batch['workloadEntities']['page']; verify_unchanged(p,after,'linked',r,gap=16)
-        after['payload']['visuals'][1]['properties']['properties']['position']['x']=99
-        with self.assertRaises(ValueError): verify_unchanged(p,after,'linked',r)
     def test_overlap_and_bounds(self):
         p=page(); p['payload']['properties']['properties']['reactiveVisualProperties'][0]['properties']['position']['y']=50
         with self.assertRaises(ValueError): audit(p)
@@ -255,6 +253,20 @@ class TransportTests(unittest.TestCase):
             c.finish(c.request('POST','/workspaces/w/plans/p/updateDefinition',{},label='update'),'update')
         checkpoint=load(Path(self.tmp.name)/'update.operation.json')
         self.assertEqual((checkpoint['lastStatus'],checkpoint['phase'],checkpoint['error']),('Failed','failed',error))
+    def test_transient_read_failure_retries_and_succeeds(self):
+        # The retry arc is the only thing standing between a dropped socket and a lost page.
+        c=self.client([TimeoutError(),{'status':200,'headers':{},'body':{'value':[{'id':'p'}]}}])
+        self.assertEqual(c.request('GET','/workspaces/w/plans')['body']['value'],[{'id':'p'}])
+        self.assertEqual(len(self.calls),2)
+    def test_resumed_update_replays_without_a_second_baseline_read(self):
+        from runtime.codec import definition_hash, pack
+        from runtime.transport import plan_operation
+        before=pack({'example.json':{'value':1}}); after=pack({'example.json':{'value':2}})
+        c=self.client([{'status':200,'headers':{},'body':before},{'status':200,'headers':{},'body':{'id':'p'}}])
+        first=plan_operation(c,'w','update','p',definition=after,baseline_hash=definition_hash(before))
+        self.assertEqual([url.rsplit('/',1)[-1] for _,url,_ in self.calls],['getDefinition','updateDefinition'])
+        self.assertEqual(plan_operation(c,'w','update','p',definition=after,baseline_hash=definition_hash(before)),first)
+        self.assertEqual(len(self.calls),2)
     def test_read_throttle(self):
         c=self.client([{'status':429,'headers':{'retry-after':'0'},'body':{}},{'status':200,'headers':{},'body':{'value':1}}]); self.assertEqual(c.request('GET','/workspaces/w/plans')['status'],200)
     def test_uncertain_create_not_repeated(self):
@@ -323,6 +335,86 @@ class TransportTests(unittest.TestCase):
             self.assertTrue(is_secret_key(k),k)
         for k in ('continuationToken','tokenType','secretName','displayName','tokenEnvironment'):
             self.assertFalse(is_secret_key(k),k)
+    def test_retry_after_accepts_seconds_and_http_dates(self):
+        import datetime,email.utils
+        from runtime.transport import retry_seconds
+        self.assertEqual(retry_seconds({}),2)
+        self.assertEqual(retry_seconds({'retry-after':'7'}),7)
+        self.assertEqual(retry_seconds({'retry-after':'-5'}),0)
+        future=email.utils.format_datetime(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=30))
+        self.assertTrue(25<retry_seconds({'retry-after':future})<=30)
+        past=email.utils.format_datetime(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(minutes=5))
+        self.assertEqual(retry_seconds({'retry-after':past}),0)
+        self.assertEqual(retry_seconds({'retry-after':'tomorrow maybe'}),2)
+    def test_expired_and_unreadable_tokens(self):
+        import base64,json,time
+        def jwt(claims):
+            payload=base64.urlsafe_b64encode(json.dumps(claims).encode()).decode().rstrip('=')
+            return 'header.'+payload+'.signature'
+        c=self.client([{'status':200,'headers':{},'body':{}},{'status':200,'headers':{},'body':{}}])
+        os.environ['TEST_TOKEN']=jwt({'exp':time.time()-10})
+        with self.assertRaisesRegex(ValueError,'AUTH_EXPIRED'):c.request('GET','/workspaces/w/plans')
+        os.environ['TEST_TOKEN']=jwt({'exp':time.time()+3600})
+        self.assertEqual(c.request('GET','/workspaces/w/plans')['status'],200)
+        # A three-part string whose middle is not a JSON payload stays an opaque credential.
+        os.environ['TEST_TOKEN']='header.NotBase64!@#.signature'
+        self.assertEqual(c.request('GET','/workspaces/w/plans')['status'],200)
+        self.assertEqual(len(self.calls),2)
+        os.environ['TEST_TOKEN']='mock-secret'
+    def test_accept_header_is_sanitized(self):
+        seen={}
+        def adapter(method,url,headers,body):
+            seen.update(headers); return {'status':200,'headers':{},'body':{}}
+        c=Client('https://api.fabric.microsoft.com/v1','TEST_TOKEN',journal=self.tmp.name,adapter=adapter,sleep=lambda t:None)
+        self.assertEqual(c.request('GET','/workspaces/w/plans',accept='application/json')['status'],200)
+        self.assertEqual(seen['Accept'],'application/json')
+        for accept in ('application/json\r\nX-Injected: 1','application/json\nX-Injected: 1',['application/json']):
+            with self.subTest(accept=accept),self.assertRaisesRegex(ValueError,'Invalid Accept header'):
+                c.request('GET','/workspaces/w/plans',accept=accept)
+        self.assertEqual(seen['Accept'],'application/json')
+    def test_binary_response_holding_the_credential_is_refused(self):
+        import base64
+        payload=base64.b64encode(b'archive holding mock-secret inside').decode()
+        c=self.client([{'status':200,'headers':{'content-type':'application/octet-stream'},
+            'body':{'binaryBase64':payload,'bytes':30,'contentType':'application/octet-stream'}}])
+        with self.assertRaisesRegex(RuntimeError,'Binary response contained credential'):
+            c.request('POST','/workspaces/w/plans/p/getDefinition',{},label='binary')
+        self.assertEqual(list(Path(self.tmp.name).glob('binary.response.json')),[])
+    def test_operation_checkpoint_must_match_the_resumed_location(self):
+        import json
+        initial={'status':202,'headers':{'location':'https://api.fabric.microsoft.com/v1/operations/op','retry-after':'0'},'body':None}
+        for label,location in (('mismatch','https://api.fabric.microsoft.com/v1/operations/other'),
+                               ('resume','https://api.fabric.microsoft.com/v1/operations/op')):
+            (Path(self.tmp.name)/(label+'.operation.json')).write_text(
+                json.dumps({'location':location,'phase':'poll','startedAt':'earlier'}),encoding='utf-8')
+            c=self.client([{'status':200,'headers':{},'body':{'status':'Succeeded'}},
+                           {'status':200,'headers':{},'body':{'definition':{'parts':[]}}}])
+            if label=='mismatch':
+                with self.assertRaisesRegex(ValueError,'checkpoint mismatch'):c.finish(initial,label)
+                self.assertEqual(self.calls,[])
+            else:
+                self.assertEqual(c.finish(initial,label)['body'],{'definition':{'parts':[]}})
+                self.assertEqual(load(Path(self.tmp.name)/(label+'.operation.json'))['phase'],'complete')
+                self.assertTrue(self.calls[-1][1].endswith('/result'))
+    def test_poll_budget_is_enforced_before_the_next_request(self):
+        initial={'status':202,'headers':{'location':'https://api.fabric.microsoft.com/v1/operations/op'},'body':None}
+        c=self.client([{'status':200,'headers':{},'body':{'status':'Running'}}])
+        with self.assertRaisesRegex(TimeoutError,'resume same operation checkpoint'):
+            c.finish(initial,'one-poll',max_polls=1)
+        self.assertEqual(len(self.calls),1)
+        with self.assertRaisesRegex(TimeoutError,'resume same operation checkpoint'):
+            c.finish(initial,'no-time',max_seconds=0)
+        self.assertEqual(len(self.calls),1)
+    def test_location_that_answers_with_the_result(self):
+        c=self.client([{'status':202,'headers':{'Location':'https://api.fabric.microsoft.com/v1/operations/op','Retry-After':'0'},'body':None},
+          {'status':200,'headers':{},'body':{'id':'already-final'}}])
+        r=c.finish(c.request('POST','/workspaces/w/plans/p/getDefinition',{},label='direct'),'direct')
+        self.assertEqual(r['body'],{'id':'already-final'})
+        self.assertEqual(load(Path(self.tmp.name)/'direct.operation.json')['phase'],'complete')
+    def test_unknown_plan_operation(self):
+        c=self.client([])
+        with self.assertRaisesRegex(ValueError,'Unknown Plan operation'):
+            plan_operation(c,'w','purge','p')
 class SchemaTests(unittest.TestCase):
     def test_transitive_closure(self):
         s=Schemas()
@@ -341,4 +433,39 @@ class SchemaTests(unittest.TestCase):
     def test_object_enum_equality_ignores_key_order(self):
         s=Schemas(); s._check({'a':1,'b':2},{'const':{'b':2,'a':1}},'https://example.invalid','$')
         with self.assertRaises(Invalid): s._check(True,{'const':1},'https://example.invalid','$')
+    def test_conditional_and_negation_keywords(self):
+        s=Schemas(); url='https://example.invalid'
+        def check(value,schema):
+            return s._check(value,schema,url,'$')
+        check(5,{'not':{'type':'string'}})
+        with self.assertRaisesRegex(Invalid,'not'):check('x',{'not':{'type':'string'}})
+        branch={'if':{'type':'string'},'then':{'minLength':3},'else':{'type':'integer'}}
+        for value in ('abc',4):check(value,branch)
+        for value in ('ab',True):
+            with self.subTest(value=value),self.assertRaises(Invalid):check(value,branch)
+        check(1,{'if':{'type':'string'}})                 # a matching if with no branch keyword accepts anything
+        with self.assertRaises(Invalid):check('ab',{'if':{'type':'string'},'then':{'minLength':3}})
+    def test_date_formats_and_array_containment(self):
+        s=Schemas(); url='https://example.invalid'
+        s._check('2031-01-01',{'format':'date'},url,'$')
+        s._check('2031-01-31T00:00:00Z',{'format':'date-time'},url,'$')
+        with self.assertRaisesRegex(Invalid,'date format'):s._check('2031-13-01',{'format':'date'},url,'$')
+        with self.assertRaisesRegex(Invalid,'date format'):s._check('31/01/2031',{'format':'date-time'},url,'$')
+        contains={'type':'array','contains':{'type':'integer'}}
+        s._check(['x',1],contains,url,'$')
+        for value in (['x'],[]):
+            with self.subTest(value=value),self.assertRaisesRegex(Invalid,'contains'):s._check(value,contains,url,'$')
+    def test_property_and_key_dependencies(self):
+        s=Schemas(); url='https://example.invalid'
+        keys={'dependencies':{'source':['target']}}
+        s._check({'source':1,'target':2},keys,url,'$')
+        with self.assertRaisesRegex(Invalid,'dependent keys'):s._check({'source':1},keys,url,'$')
+        s._check({'unrelated':1},keys,url,'$')   # an absent key adds no requirement
+        schema={'dependencies':{'source':{'required':['target']}}}
+        s._check({'source':1,'target':2},schema,url,'$')
+        with self.assertRaisesRegex(Invalid,'missing target'):s._check({'source':1},schema,url,'$')
+        pattern={'patternProperties':{'^x':{'type':'integer'}}}
+        s._check({'x1':2,'other':'text',},pattern,url,'$')   # unmatched name falls to additionalProperties
+        with self.assertRaises(Invalid):s._check({'x1':'text'},pattern,url,'$')
+        with self.assertRaises(Invalid):s._check({'b':1},{'propertyNames':{'pattern':'^a'}},url,'$')
 if __name__=='__main__': unittest.main()

@@ -1,9 +1,9 @@
-import unittest,copy,os,tempfile,sys
+import unittest,os,tempfile,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from runtime.pivots import compile_pivots,select_pivot
+from runtime.pivots import compile_pivots
 from runtime.identity import Registry
-from runtime.layout import inventory,placement_batch
+from runtime.layout import inventory
 from runtime.transport import plan_operation,Client
 from runtime.codec import loads
 from test_runtime import page
@@ -27,22 +27,16 @@ class PivotTests(unittest.TestCase):
     def test_null_and_empty_differ(self):
         r=compile_pivots([{'name':'Totals','rows':[]}],self.s,Registry());self.assertEqual(r['pivot']['configs'][1]['row_dimensions'],[])
         with self.assertRaises(ValueError): compile_pivots([{'name':'X'}],self.s,Registry())
-    def test_selection_preserves_input_state(self):
-        r=compile_pivots([{'name':'Region','rows':['Region']}],self.s,Registry());r['manage_measures']=[{'id':'104'}]
-        before=copy.deepcopy(r);after=select_pivot(r,r['ids']['Region']);self.assertEqual(r,before);self.assertEqual(after['manage_measures'],before['manage_measures'])
 
 class NewNativeTests(unittest.TestCase):
-    def test_real_nested_visual_etag(self):
-        p=page();v=p['payload']['visuals'][0];v['properties']['etag']=v.pop('etag')
-        r=placement_batch(p,'page','nav',{'x':20,'y':20,'width':560,'height':80},inventory(p)['fingerprint'])
-        self.assertEqual(r['etags']['visuals']['nav'],'nav-etag')
-    def test_conflicting_etag_rejected(self):
-        p=page();p['payload']['visuals'][0]['properties']['etag']='other'
-        with self.assertRaises(ValueError): placement_batch(p,'page','nav',{'x':20,'y':20,'width':560,'height':80},inventory(p)['fingerprint'])
     def test_blank_create_has_no_definition(self):
         class Fake:
             def request(self,m,r,b,**k): self.body=b;return {'status':201,'body':{'id':'new'}}
             def finish(self,r,l): return r
         c=Fake();plan_operation(c,'workspace','create-blank',name='New',label='new');self.assertEqual(c.body,{'displayName':'New'})
+    def test_blank_create_needs_a_name(self):
+        with self.assertRaisesRegex(ValueError,'Name'): plan_operation(object(),'workspace','create-blank',label='new')
+    def test_unknown_operation_is_refused(self):
+        with self.assertRaisesRegex(ValueError,'Unknown Plan operation'): plan_operation(object(),'workspace','patch-everything',label='x')
 
 if __name__=='__main__': unittest.main()

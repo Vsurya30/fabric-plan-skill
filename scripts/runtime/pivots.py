@@ -3,7 +3,6 @@
 This builds persisted state, not an invented controller request. ALM acceptance
 and runtime switching are separate evidence stages.
 """
-import copy
 from .identity import native_id, xxh3
 
 AGGREGATIONS={'Sum','Min','Max','Average','AverageExclusiveZero','AverageLeaf',
@@ -52,12 +51,3 @@ def compile_pivots(specs, sheet, registry, active=None, capabilities=None):
     if any(c['id']==active_id and c['hidden'] for c in configs): raise ValueError('Active Pivot is hidden')
     return {'pivot':{'configs':configs,'active_id':active_id},
             'pivotExplorer':{'showPivotExplorer':True,'activePivot':active_id},'ids':ids}
-
-def select_pivot(state,pivot_id):
-    out=copy.deepcopy(state); candidates=out['pivot']['configs']
-    if pivot_id is not None and not any(c['id']==pivot_id and not c.get('hidden') for c in candidates):
-        raise ValueError('Missing/hidden Pivot')
-    out['pivot']['active_id']=pivot_id
-    out.setdefault('pivotExplorer',{})['activePivot']=pivot_id
-    # The native controller resets expansion. Do not invent pagination/expansion shapes.
-    return out

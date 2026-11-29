@@ -25,8 +25,20 @@ def unsupported_references(text):
 
 
 GUIDE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\.md\b")
+MARKDOWN_LINK = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
+# Standalone skill: SKILL.md and the README link to no other skill's documents.
+SHARED_AUTH_TARGETS = {}
 # Restating why a document is absent is not an invitation to read it.
 GAPS_EXEMPT = {"documentationNotBundled"}
+
+
+def shared_auth_link_names(source, text):
+    result = set()
+    for target in MARKDOWN_LINK.findall(text):
+        path = target.partition("#")[0]
+        if path in SHARED_AUTH_TARGETS.get(source, set()):
+            result.add(path.rpartition("/")[2])
+    return result
 
 
 class RoutingCatalogBoundaries(unittest.TestCase):
@@ -54,7 +66,13 @@ class RoutingCatalogBoundaries(unittest.TestCase):
         )
         for name, text in sources.items():
             with self.subTest(source=name):
-                self.assertEqual(set(GUIDE_NAME.findall(text)) - bundled - {"SKILL.md"}, set())
+                self.assertEqual(
+                    set(GUIDE_NAME.findall(text))
+                    - bundled
+                    - shared_auth_link_names(name, text)
+                    - {"SKILL.md"},
+                    set(),
+                )
 
 
 if __name__ == "__main__":

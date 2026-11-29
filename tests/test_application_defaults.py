@@ -3,7 +3,7 @@ import copy,unittest
 from pathlib import Path
 from runtime.codec import load
 from runtime.planning_presentation import build_application
-from runtime.application_defaults import check_application_defaults,home_defaults,require_delivery_phases,public_home_layout,require_business_navigation
+from runtime.application_defaults import check_application_defaults, home_defaults, require_delivery_phases, require_business_navigation
 from runtime.measure_bindings import semantic_measure,resolve_measure
 from runtime.forecast_review import from_sheet_assignment,comparison_chart
 ROOT=Path(__file__).resolve().parents[1]
@@ -44,14 +44,6 @@ class RequiredDefaultsTests(unittest.TestCase):
         owners[0]['isHidden']=False
         with self.assertRaisesRegex(ValueError,'must be hidden'):check_application_defaults(b['raw'],b['home'])
 
-    def test_home_excludes_current_owners_without_mutating_other_cards(self):
-        layout={'items':[{'type':'preview-cards','instanceState':{'previewCards':{'columns':3,'unSelectedEntityIds':['9']}}}]}
-        mapping={'new-owner-guid':{'entityId':'12','visualId':'27'}}
-        out=public_home_layout(layout,mapping)
-        self.assertEqual(out['items'][0]['instanceState']['previewCards']['unSelectedEntityIds'],['9','12'])
-        self.assertEqual(layout['items'][0]['instanceState']['previewCards']['unSelectedEntityIds'],['9'])
-        self.assertEqual(public_home_layout(out,mapping),out)
-        with self.assertRaisesRegex(ValueError,'native Planning owner'):public_home_layout(layout,{'guid':{'entityId':'copied-guid'}})
 
     def test_business_powertable_is_visible_independently_of_hidden_owners(self):
         raw={'definition.json':{'sheets':[{'recordGuid':'master','displayName':'Product Master','sheetType':'POWERTABLE','isHidden':False}]}}

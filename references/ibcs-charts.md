@@ -7,7 +7,16 @@ Use this guide when a dashboard needs IBCS content:
 - a message title and footnotes;
 - the IBCS Plan theme.
 
-The builder writes chart templates, field bindings, the IBCS chart theme with its colors, the Matrix, story text and, when asked, the Plan theme. See [IBCS chart theme and colors](#ibcs-chart-theme-and-colors). The rest of each chart's IBCS styling is a separate concern; see [The IBCS look](#the-ibcs-look).
+The builder writes chart templates, field bindings, the Matrix, story text and, on explicit request, the IBCS chart theme with its colors or the Plan theme. See [IBCS chart theme and colors](#ibcs-chart-theme-and-colors). The rest of each chart's IBCS styling is a separate concern; see [The IBCS look](#the-ibcs-look).
+
+**Attribution and licence gate.** IBCS is the International Business Communication Standards. The
+IBCS Association's terms state that the IBCS® Standards are published under the Creative Commons
+Attribution Share-Alike 4.0 licence. This guide summarizes concepts in its own words and names their
+sections only as pointers; it reproduces no IBCS document and no other ibcs.com material. The colors
+and patterns below come from the product's own IBCS chart theme. IBCS® is a registered trademark of
+the IBCS Institute, which oversees its use. Whether these summaries are adaptations under that licence
+is not settled here: external contribution requires Lumel counsel's written decision as described in
+the README's License section.
 
 ## Contents
 
@@ -45,8 +54,9 @@ Add the chart to a dashboard's `charts` list. A chart that names `recipe` or `ch
 - A measure value is a field ID, or an object with `field` plus optional `aggregation` and `label`. On LINE and AREA, AC also accepts a list of fields.
 - Fields come from the current model or a registered query output. Never derive them from labels or from example names.
 - `recipe` alone selects the recipe's default template. Give `chartType` as well only to pick one of the recipe's alternatives (C08 mixed uses AREA). `chartType` without `recipe` builds that template with its own rules.
-- `theme` selects the chart's theme: `ibcs` or `plan`. Every chart built here keeps the IBCS chart theme, whether it names a `recipe` or only a `chartType`. Give `"theme": "plan"` for a chart that should follow the Plan theme and its palette instead.
-- Unknown options are refused, including every styling key other than `theme`.
+- `theme` selects the chart's own theme: `ibcs` or `plan`. Charts default to `plan`, which follows the Plan theme and its palette. Give `"theme": "ibcs"` for a chart that must keep IBCS scenario notation, whether it names a `recipe` or only a `chartType`.
+- `style` gives the chart's own data-label formatting and, with explicit `"aiSchema": true`, its background, global font, AI-schema theme and variance labels; the Chart styling guide holds its channels and keys.
+- Unknown options are refused, including every styling key other than `theme` and `style`.
 
 ## Recipe catalog
 
@@ -93,7 +103,7 @@ Each chart is an `ANALYTICS_PLUS` visual (type 50). It carries:
 - one ordinary visual-level filter card for each assigned field. Two parts of these cards are not yet confirmed from an export:
   - The stack's card follows the same rule as the category's.
   - A comparison measure's card registers under bucket `AC`, with the real bucket kept on its nested assignment. This was observed for PY and is applied to PL and FC as well.
-- on the IBCS chart theme, one saved appearance setting (`hiddenProperties_!!!_appearance`) with the theme selection and its colors.
+- on a chart built with `"theme": "ibcs"`, one saved appearance setting (`hiddenProperties_!!!_appearance`) with the theme selection and its colors. A chart left on the default saves no appearance of its own.
 
 Fabric saves the same template selectors and assignments when a chart is added. The chart then writes its own template state on first render. **Do not pre-write** template, measure configuration, column-field or comparison mappings. **Do not add title settings.** IBCS charts keep the title the chart produces, and an explicit title belongs to a separate, user-requested edit.
 
@@ -101,7 +111,7 @@ Fabric loads a chart with no saved `chartType` as `COLUMN_VERTICAL`. The plain c
 
 ## IBCS chart theme and colors
 
-A chart in a Plan starts on the **Customize** theme, which takes its colors from the Plan theme. That is not the IBCS theme, so a chart saved without a theme of its own does not show IBCS scenario notation. The builder therefore saves **IBCS Theme**, the choice under Standards in the chart's theme menu, as the chart's own theme on every recipe and template chart. The chart then keeps it under any Plan theme.
+A chart in a Plan starts on the **Customize** theme, which takes its colors from the Plan theme. That is not the IBCS theme, so a chart saved without a theme of its own does not show IBCS scenario notation. IBCS scenario notation is therefore opt-in: give the chart `"theme": "ibcs"` and the builder saves **IBCS Theme**, the choice under Standards in the chart's theme menu, as the chart's own theme, which it then keeps under any Plan theme. A chart built without `theme` follows the Plan palette and shows no scenario fills.
 
 IBCS Standards 2.0 set the notation, not the color codes: an organization picks the codes and keeps them consistent. The chart's IBCS theme supplies these.
 
@@ -183,31 +193,29 @@ The theme applies to the whole Plan. Set it only when the user explicitly asks f
 
 - Matrix and Table visuals re-apply the Plan theme each time they load.
 - Planning grids follow the Plan theme only when the tenant has Plan themes enabled for Planning.
-- A chart that keeps its own theme ignores the Plan theme. Recipe and template charts keep the IBCS chart theme, so they look the same under every Plan theme.
+- A chart that keeps its own theme ignores the Plan theme. A recipe or template chart built with `"theme": "ibcs"` keeps that theme, so it looks the same under every Plan theme.
 - A chart that follows the Plan theme changes, on load, only the settings still at the previous theme's values. A sheet the Plan has not themed before has no previous value to compare against. So the Plan theme alone does not reliably restyle a plain column chart, or a chart built with `"theme": "plan"`. When a plain column chart must show IBCS colors, build it from `"chartType": "COLUMN_VERTICAL"` with its value in `measures.AC`.
 
 A readback of the definition proves only that the value was saved. It does not prove what any visual renders.
 
 ## The IBCS look
 
-Each recipe pairs its template with styling: the IBCS theme, data labels, measure fill patterns, ranking, deviation callouts and number format. The builder writes the theme selection, the measure fills and patterns and the variance colors. **It does not write the rest.**
+Each recipe pairs its template with styling: the IBCS theme, data labels, measure fill patterns, ranking, deviation callouts and number format. Where a chart opts into the IBCS theme, the builder writes the theme selection, the measure fills and patterns and the variance colors. **It does not write the rest**, except what a chart style carries.
 
-- **Other theme-owned settings.** Picking a theme in the product also recomputes settings outside the chart's appearance: title mode, comparison notation, data label defaults, number scaling and more. The builder does not reproduce that cascade. A built chart has IBCS colors and scenario fills with default labels, title and scaling.
-- **AI chart state.** The in-product AI chart state is applied by the running chart in the session that sets it. Fabric does not read it back from a saved definition.
-- **Settings with no saved-definition route.** Top-N ranking, deviation callouts, number format, forecast population, axis breaks, reference bands, bubble sizes, explicit group colors, series labels, and line and sorting options have no saved-definition route in the current product.
-
-Report these as **not applied**, and name them per chart. The user can apply them in the product. Or the user can export a Plan with a chart already styled in the product, so that its saved state can be reused as observed state for the same template.
+- **Other theme-owned settings.** Picking a theme also recomputes settings outside the chart's appearance: title mode, comparison notation, data label defaults, number scaling and more. `apply_chart_theme` does not reproduce that cascade, so a built chart has IBCS colors and scenario fills with default labels, title and scaling. `"style": {"aiSchema": true, "theme": ...}` runs the real cascade, within the limits below, and needs a host with `planningAIAssistant` enabled to render it.
+- **Settings with no authoring route.** Top-N ranking, deviation callouts, number format, forecast population, axis breaks, reference bands, bubble sizes, explicit group colors, series labels, and line and sorting options have no saved-definition route in the current product.
 
 ## Check and report
 
 1. Before the build, confirm that every required binding resolves to a current model or query field.
-2. After building, `runtime.ibcs_charts.describe(properties)` lists the template, the matching recipes, the bucket bindings, whether the two template selectors agree, and the chart theme (`ibcs`, or `plan` when the chart follows the Plan theme). `runtime.chart_filters.audit_chart_filters(properties)` checks the filter cards.
+2. After building, `runtime.ibcs_charts.describe(properties)` lists the template, matching recipes, bucket bindings, whether the template selectors agree, the chart theme (`ibcs` or `plan`) and the style; `runtime.chart_filters.audit_chart_filters(properties)` checks the filter cards.
 3. After an authorized update, export the Plan and compare it with what was built:
    - each chart's two `chartType` values;
    - the assignments of each chart and Matrix, by field ID and bucket;
    - each IBCS chart's theme, and the fill color and pattern of its bound roles. The chart saves more appearance settings once it has rendered, so compare these members only;
    - the Plan theme `type`.
 4. Report outcomes separately:
-   - templates, bindings, the IBCS chart theme and colors, the Matrix, story text and the Plan theme value as saved;
+   - templates, bindings, the chart theme and colors where a chart opted into one, the Matrix, story text and the Plan theme value as saved;
+   - chart styling, channel by channel, as the Chart styling guide reports it;
    - the rest of the IBCS chart styling as not applied;
    - rendering as not tested.

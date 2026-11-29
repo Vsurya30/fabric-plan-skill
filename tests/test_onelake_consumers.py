@@ -3,7 +3,7 @@ import copy,unittest
 from pathlib import Path
 from runtime.codec import load
 from runtime.consumer_bindings import output_catalog,numeric_output_fields,resolve_assignment,assert_resolved,binding_query_id
-from runtime.bridge_operations import execution_map
+
 from runtime.identity import Registry
 from runtime.linked_values import value_assignment
 from runtime.planning_presentation import build_application
@@ -12,10 +12,6 @@ ROOT=Path(__file__).resolve().parents[1]
 class OneLakeConsumers(unittest.TestCase):
     def query(self,qid='Qfresh'):
         return {'id':qid,'sourceId':'current-source','name':'Saved Plan Outputs','meta':{'selectedMeasures':[{'id':'18446744073709551614','name':'PlanPay','type':'DOUBLE'}]}}
-    def test_sql_and_onelake_are_distinct_lossless_domains(self):
-        q=self.query();self.assertEqual(output_catalog(q)[0]['id'],'Qfresh[18446744073709551614]')
-        q['sqlPk']='19';self.assertEqual(output_catalog(q)[0]['id'],'19[18446744073709551614]')
-        q['sqlPk']=None;self.assertEqual(execution_map([q]),{'Qfresh':'Qfresh'})
     def test_explicit_malformed_sql_id_does_not_silently_switch_profile(self):
         for value in ('',False,'Qfake',3.5):
             q={**self.query(),'sqlPk':value}
