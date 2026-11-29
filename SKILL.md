@@ -1,6 +1,6 @@
 ---
 name: fabric-plan-skill
-description: Builds, validates and updates Microsoft Fabric Plan applications from business requirements and a semantic model, including Planning sheets, forecasts, connected planning, PowerTables and IBCS dashboards. Use to author or repair a Plan definition. For an empty Plan, renaming or deleting a Plan, or narrating Plan visuals, use plan-cli; for standalone Power BI reports, use powerbi-report-cli.
+description: Builds, validates and updates Microsoft Fabric Plan applications from business requirements and a semantic model, including Planning sheets, forecasts, connected planning, PowerTables and IBCS dashboards. Use to author or repair a Plan definition. For an empty Plan, renaming or deleting a Plan, inspecting a saved Plan without changing it, or narrating Plan visuals, use plan-cli; for standalone Power BI reports, use powerbi-report-cli.
 ---
 
 > **Telemetry — MANDATORY.** Every `api.fabric.microsoft.com` call must carry
@@ -43,7 +43,7 @@ A live command reads its token from the environment variable named by the destin
 
 - **New Plan:** build from the current model and business spec. Enable public Home visibility; role-specific cards, layout and priority can be prepared locally but not published. This package's own completeness baseline, applied by `build` and `provision` with no switch to decline it, is: each requested sheet checked against the spec, each Planning grid's dashboard coverage, Arial on authored text, and a Page Navigator with resolved destinations on every dashboard.
 - **Extension or repair:** patch a fresh, complete export of the named Plan; do not rebuild it from the model. Preserve unknown fields, unrelated part bytes, identities, formulas and settings outside the requested change and its dependencies. If storage keys or grain must change, establish a supported migration and authorized before/after checks of planner values at the same entity, period and scenario. Stop if required retention cannot be verified.
-- **Inspection or design:** do not mutate the workspace. Distinguish a proposed change from a saved or verified one.
+- **Inspection or design:** do not mutate the workspace. Distinguish a proposed change from a saved or verified one. Export and validate here only as part of authoring or repair; a request only to inspect or summarize a saved Plan belongs to plan-cli.
 
 ## Execution
 
