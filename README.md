@@ -33,7 +33,7 @@ folder or `_build/`.
 
 | Area | Coverage |
 |---|---|
-| Plan definition | Discover workspaces and models, export, create with a complete definition, update and read back a Plan definition, and validate a local candidate. Create an empty Plan item, rename it and delete it with confirmation (see [Safety](#safety)) |
+| Plan definition | Discover workspaces and models, export, create with a complete definition, update and read back a Plan definition, and validate a local candidate. List Plans and read their metadata; creating an empty Plan, renaming and deleting belong to plan-cli |
 | Planning sheets | Input measures (number, text, checkbox, person, select, date), formulas and formula equality, forecasts and time intelligence, roll-forward balances, totals, measure hierarchies, anchors for business-grain assumptions, measure-weighted allocation rules, numeric input constraints |
 | Intelligence dashboards | Page Navigators, integrated variance charts, chart visual filters, Matrix formatting, conditional formatting, typography and layout defaults, embedded Planning and PowerTable visuals |
 | Home | Home content and business navigation within the public Plan definition |
@@ -167,9 +167,8 @@ shared workspace: [the evals guide in tests/evals/](tests/evals/).
   with their reason and the public part that remains in
   [`assets/catalog/api-contract-gaps.json`](assets/catalog/api-contract-gaps.json); report them as
   unavailable rather than routing around them.
-- Creating an empty Plan item, renaming a Plan and deleting a Plan need `authorizedMutation` in the
-  destination file. Delete also needs `confirmDeletePlanId` equal to `planId` and the Plan's
-  current display name, which is read back before anything is deleted.
+- Creating an empty Plan, renaming a Plan and deleting a Plan are not part of this skill; plan-cli
+  owns them.
 - Public Fabric requests include
   `x-ms-fabric-skill: fabric-plan-skill` for skill-level telemetry.
 - Credentials come only from environment variables; none are stored.
@@ -197,11 +196,13 @@ summarize concepts in their own words and name sections only as pointers; the co
 fills that `scripts/runtime/ibcs_charts.py` and `scripts/runtime/ibcs_report.py` save are values from
 the product's own IBCS chart theme.
 
-**Contribution gate.** MIT applies to this package's original code and guide text. Whether these
-summaries are adaptations subject to CC BY-SA 4.0 is a legal determination, not one this repository
-can settle. Before contributing the IBCS guide or runtime externally, Lumel counsel must confirm in
-writing that distribution under MIT is permitted or specify the required attribution, relicensing or
-exclusion. Do not add IBCS documents, manuals, figures, tables or posters here.
+**Product certification.** Microsoft Fabric Planning is IBCS-certified for Charts+Tables (May 2026),
+against ISO 24896, Notation for business reporting; see its
+[IBCS certification listing](https://www.ibcs.com/software/microsoft-fabric-planning/). The certified
+product includes the C01–C13 chart and T01–T05 table templates with strict and flexible themes. The
+IBCS charts this skill builds are those certified product templates and theme values, written through
+the public Fabric Plan definition API. MIT applies to this package's original code and guide text. Do
+not add IBCS documents, manuals, figures, tables or posters here.
 
 Microsoft and Microsoft Fabric are trademarks of the Microsoft group of companies. IBCS® is a
 registered trademark of the IBCS Institute, which owns and oversees the mark. Mention of either

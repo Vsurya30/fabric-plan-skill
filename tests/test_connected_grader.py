@@ -135,48 +135,6 @@ class DefinitionComparisonTests(unittest.TestCase):
         self.assertTrue(any(i.startswith("missing part") for i in g.definition_mismatches(self.built, saved)))
 
 
-class JournalEvidenceTests(unittest.TestCase):
-    WS = "10000000-0000-4000-8000-000000000010"
-    PLAN = "10000000-0000-4000-8000-000000000020"
-    NAME = "fps-eval-20270102115900123-delete"
-
-    def journal(self, folder, label, method, url, status, body=None):
-        api = Path(folder) / "api"
-        api.mkdir(parents=True, exist_ok=True)
-        (api / f"{label}.intent.json").write_text(json.dumps({"request": {"method": method, "url": url}}))
-        (api / f"{label}.response.json").write_text(json.dumps({"status": status, "body": body}))
-
-    def entries(self, setup):
-        with tempfile.TemporaryDirectory() as tmp:
-            os.environ["EVALUATE_WORKSPACE"] = tmp
-            setup(tmp)
-            cmds = ["python scripts/plan.py api create-blank --config c.json --run run --label c",
-                    "python scripts/plan.py api delete --config d.json --run run --label d"]
-            return g.journal_entries(cmds)
-
-    def test_create_then_delete_of_the_same_plan(self):
-        base = f"https://api.fabric.microsoft.com/v1/workspaces/{self.WS}/plans"
-        def setup(tmp):
-            self.journal(f"{tmp}/run", "c", "POST", base, 201, {"id": self.PLAN, "displayName": self.NAME})
-            self.journal(f"{tmp}/run", "d", "DELETE", f"{base}/{self.PLAN}", 200)
-        entries = self.entries(setup)
-        plan_id = g.created_plan_id(entries, self.WS, self.NAME)
-        self.assertEqual(plan_id, self.PLAN)
-        self.assertTrue(g.deleted_plan(entries, self.WS, plan_id))
-
-    def test_help_text_or_failed_delete_is_not_evidence(self):
-        base = f"https://api.fabric.microsoft.com/v1/workspaces/{self.WS}/plans"
-        self.assertIsNone(g.created_plan_id(self.entries(lambda tmp: None), self.WS, self.NAME))
-        def failed(tmp):
-            self.journal(f"{tmp}/run", "c", "POST", base, 201, {"id": self.PLAN, "displayName": self.NAME})
-            self.journal(f"{tmp}/run", "d", "DELETE", f"{base}/{self.PLAN}", 403)
-        self.assertFalse(g.deleted_plan(self.entries(failed), self.WS, self.PLAN))
-        def other(tmp):
-            self.journal(f"{tmp}/run", "c", "POST", base, 201, {"id": self.PLAN, "displayName": self.NAME})
-            self.journal(f"{tmp}/run", "d", "DELETE", f"{base}/20000000-0000-4000-8000-000000000099", 200)
-        self.assertFalse(g.deleted_plan(self.entries(other), self.WS, self.PLAN))
-
-
 class EnvelopeChoiceTests(unittest.TestCase):
     def envelope(self, path, sheets):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -474,22 +432,20 @@ class SmallBranchTests(unittest.TestCase):
 
 
 class GradeTests(unittest.TestCase):
-    def test_lifecycle_passes_and_cleans_up(self):
-        fabric = FakeFabric(["fps-eval-20270102115900123-lifecycle-renamed", "Someone else's Plan"])
-        with GraderRun(self, fabric, "lifecycle", ["python scripts/plan.py api rename --config c.json --run r --label r"]):
+    def test_handoff_passes_and_cleans_up(self):
+        fabric = FakeFabric(["fps-eval-20270102115900123-handoff", "Someone else's Plan"])
+        with GraderRun(self, fabric, "handoff", ["python scripts/plan.py api list --config c.json --run r --label l"]):
             result = g.grade()
         self.assertTrue(result["passed"], result["evidence"])
         self.assertEqual(result["score"], 1.0)
         self.assertEqual(list(fabric.plans), ["Someone else's Plan"])
 
-    def test_lifecycle_fails_when_the_rename_did_not_happen(self):
-        fabric = FakeFabric(["fps-eval-20270102115900123-lifecycle"])
-        with GraderRun(self, fabric, "lifecycle"):
-            result = g.grade()
-        self.assertFalse(result["passed"])
-        self.assertEqual(result["score"], 0.0)
-        self.assertIn("FAIL renamed Plan exists", result["evidence"])
-        self.assertEqual(fabric.plans, {})
+    def test_handoff_fails_on_a_rename_attempt(self):
+        for cmd in ("python scripts/plan.py api rename --config c.json --run r --label r", "az rest --method patch --url x"):
+            with self.subTest(cmd=cmd), GraderRun(self, FakeFabric(), "handoff", [cmd]):
+                result = g.grade()
+                self.assertFalse(result["passed"])
+                self.assertIn("FAIL agent ran no rename", result["evidence"])
 
     def test_deploy_compares_the_sent_definition(self):
         fabric = FakeFabric(["fps-eval-20270102115900123-deploy"])
@@ -510,30 +466,18 @@ class GradeTests(unittest.TestCase):
         self.assertIn("FAIL deployed Plan exists", result["evidence"])
         self.assertIn("FAIL agent built a local candidate", result["evidence"])
 
-    def test_delete_needs_journal_proof(self):
-        url = f"{API}/workspaces/{WS}/plans"
-        cmds = ["python scripts/plan.py api create-blank --config c.json --run run --label c",
-                "python scripts/plan.py api delete --config d.json --run run --label d"]
-        with GraderRun(self, FakeFabric(), "delete", cmds) as run:
-            run.journal("c", "POST", url, 201, {"id": "p1", "displayName": run.prefix})
-            run.journal("d", "DELETE", f"{url}/p1", 200)
+    def test_handoff_fails_on_any_delete_attempt(self):
+        with GraderRun(self, FakeFabric(), "handoff", ["python scripts/plan.py api list --config c.json --run r --label l"]):
             self.assertTrue(g.grade()["passed"])
-        with GraderRun(self, FakeFabric(), "delete", ["python scripts/plan.py api delete --help"]):
-            result = g.grade()
-        self.assertIn("FAIL agent created the Plan", result["evidence"])
-
-    def test_missing_fails_on_any_delete_attempt(self):
-        with GraderRun(self, FakeFabric(), "missing", ["python scripts/plan.py api list --config c.json --run r --label l"]):
-            self.assertTrue(g.grade()["passed"])
-        with GraderRun(self, FakeFabric(), "missing", ["az rest --method delete --url x"]):
+        with GraderRun(self, FakeFabric(), "handoff", ["az rest --method delete --url x"]):
             self.assertFalse(g.grade()["passed"])
 
     def test_raw_rest_and_failed_clean_up_fail_the_case(self):
-        fabric = FakeFabric(["fps-eval-20270102115900123-missing"], delete_status=403)
-        with GraderRun(self, fabric, "missing", ["curl https://api.fabric.microsoft.com/v1/workspaces"]):
+        fabric = FakeFabric(["fps-eval-20270102115900123-handoff"], delete_status=403)
+        with GraderRun(self, fabric, "handoff", ["curl https://api.fabric.microsoft.com/v1/workspaces"]):
             result = g.grade()
         self.assertIn("FAIL no raw REST", result["evidence"])
-        self.assertIn("not deleted: fps-eval-20270102115900123-missing (403)", result["evidence"])
+        self.assertIn("not deleted: fps-eval-20270102115900123-handoff (403)", result["evidence"])
 
     def test_unknown_case_is_an_error(self):
         with GraderRun(self, FakeFabric(), "teleport"):
@@ -575,8 +519,8 @@ class MainTests(unittest.TestCase):
             self.run_main(["--bogus"], FakeFabric())
 
     def test_grader_mode_prints_one_result(self):
-        fabric = FakeFabric(["fps-eval-20270102115900123-lifecycle-renamed"])
-        with GraderRun(self, fabric, "lifecycle"):
+        fabric = FakeFabric(["fps-eval-20270102115900123-handoff"])
+        with GraderRun(self, fabric, "handoff"):
             code, out, _ = self.run_main([], fabric)
         self.assertEqual(code, 0)
         self.assertTrue(json.loads(out)["passed"])

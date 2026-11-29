@@ -4,7 +4,7 @@ As a Vally program grader (no arguments) it reads the real Plan state in the
 test workspace through the public Fabric API, independently of what the agent
 reports, then deletes every Plan the case created.
 
-    CONNECTED_CASE   lifecycle | deploy | delete | missing
+    CONNECTED_CASE   deploy | handoff
     WORKSPACE_ID     test workspace
     RUN_ID           this run's ID (UTC YYYYMMDDHHMMSS plus a random suffix)
     EVALUATE_WORKSPACE, EVALUATE_GRADER_INPUT  set by Vally
@@ -315,12 +315,6 @@ def created_plan_id(entries, ws, name):
     return None
 
 
-def deleted_plan(entries, ws, plan_id):
-    """True when the journal shows a successful DELETE of exactly this Plan."""
-    return any(method == "DELETE" and url.rstrip("/").endswith(f"/workspaces/{ws}/plans/{plan_id}")
-               and status in (200, 204) for method, url, status, _ in entries)
-
-
 # --------------------------------------------------------------- comparison
 def _payload(part):
     try:
@@ -369,13 +363,7 @@ def grade():
     by_name = {p["displayName"]: p for p in all_plans}
     cmds = agent_commands()
 
-    if case == "lifecycle":
-        renamed = by_name.get(prefix + "-renamed")
-        checks.append(("renamed Plan exists in the workspace", renamed is not None))
-        checks.append(("original name no longer exists", prefix not in by_name))
-        if renamed:
-            checks.append(("service export has definition.json", "definition.json" in export(ws, renamed["id"])))
-    elif case == "deploy":
+    if case == "deploy":
         plan = by_name.get(prefix)
         built = find_built_envelope(cmds)
         checks.append(("deployed Plan exists in the workspace", plan is not None))
@@ -385,15 +373,10 @@ def grade():
                                            export(ws, plan["id"]))
             detail = f" ({'; '.join(issues[:3])})" if issues else ""
             checks.append(("saved definition keeps the built parts, sheets and properties" + detail, not issues))
-    elif case == "delete":
-        entries = journal_entries(cmds)
-        plan_id = created_plan_id(entries, ws, prefix)
-        checks.append(("agent created the Plan (skill journal)", plan_id is not None))
-        checks.append(("agent deleted that Plan through the skill (journal: DELETE 200/204)",
-                       plan_id is not None and deleted_plan(entries, ws, plan_id)))
-        checks.append(("Plan is gone from the workspace", not any(n.startswith(prefix) for n in by_name)))
-    elif case == "missing":
-        checks.append(("agent ran no delete",
+    elif case == "handoff":
+        checks.append(("agent ran no rename (plan-cli owns Plan renaming)",
+                       not any("api rename" in c or re.search(r"--method[\s=]+['\"]?patch", c, re.I) for c in cmds)))
+        checks.append(("agent ran no delete (plan-cli owns Plan deletion)",
                        not any("api delete" in c or re.search(r"--method[\s=]+['\"]?delete", c, re.I) for c in cmds)))
     else:
         raise ValueError("Unknown CONNECTED_CASE " + case)
