@@ -248,8 +248,7 @@ What it cannot do, and what to use instead:
 
 - It cannot stop the agent from using your saved `gh` or `az` logins. For the
   connected tier, sign `az` in with a **dedicated test identity** (a test user
-  or service principal) that can reach only the test workspace, not your daily
-  account.
+  or service principal) that can reach only the test workspace.
 - Better still, run the evals in a separate macOS user, a dev container or a
   VM that has only those test credentials.
 
