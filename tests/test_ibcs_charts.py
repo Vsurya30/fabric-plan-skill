@@ -171,7 +171,7 @@ class ChartTheme(unittest.TestCase):
         return recipe_chart(model(), s, Registry())
 
     def test_recipe_chart_keeps_the_ibcs_theme_with_scenario_notation(self):
-        charts = appearance(self.build(spec('C01', 'AC', 'PL', 'FC', 'stack')))
+        charts = appearance(self.build(spec('C01', 'AC', 'PL', 'FC', 'stack', theme='ibcs')))
         self.assertEqual((charts['theme'], charts['isStandardTheme'], charts['isDefaultMeta']),
                          ('ibcs', True, {'theme': False}))
         styles = charts['measuresStyle']
@@ -181,34 +181,39 @@ class ChartTheme(unittest.TestCase):
         self.assertEqual(charts['variance']['colors'], {'positive': '#8eb900', 'negative': '#ff000a', 'neutral': '#DDDDDD'})
 
     def test_previous_period_is_a_lighter_solid_than_actual(self):
-        styles = appearance(self.build(spec('C03', 'AC', 'PY', 'FC')))['measuresStyle']
+        styles = appearance(self.build(spec('C03', 'AC', 'PY', 'FC', theme='ibcs')))['measuresStyle']
         self.assertEqual((styles['PY']['fillColor'], styles['PY']['pattern']), ('#bfbfbf', 'solid'))
         self.assertNotEqual(styles['AC']['fillColor'], styles['PY']['fillColor'])
 
     def test_every_recipe_saves_a_style_for_each_bound_role(self):
         for code in RECIPES:
             with self.subTest(code=code):
-                p = self.build(spec(code, *required_buckets(code)))
+                p = self.build(spec(code, *required_buckets(code), theme='ibcs'))
                 self.assertEqual(describe(p)['theme'], 'ibcs')
                 self.assertEqual(sorted(appearance(p)['measuresStyle']), sorted(measure_roles(p)))
+
+    def test_a_recipe_chart_defaults_to_the_plan_theme(self):
+        p = self.build(spec('C03', 'AC', 'PY', 'FC'))
+        self.assertNotIn(APPEARANCE, p['visualState'])
+        self.assertEqual(describe(p)['theme'], 'plan')
 
     def test_theme_plan_leaves_a_recipe_chart_on_the_plan_theme(self):
         p = self.build(spec('C03', 'AC', 'PY', 'FC', theme='plan'))
         self.assertNotIn(APPEARANCE, p['visualState'])
         self.assertEqual(describe(p)['theme'], 'plan')
 
-    def test_native_template_without_a_recipe_keeps_the_ibcs_theme_too(self):
+    def test_native_template_without_a_recipe_opts_into_the_ibcs_theme(self):
         s = {'label': 'Stacked', 'chartType': 'STACKED_COLUMN_VERTICAL', 'category': 'Region[Region]',
              'stack': 'Product[Product]', 'measures': {'AC': VALUES['AC']}}
-        p = self.build(s)
+        self.assertEqual(chart_theme(self.build(s)), 'plan')
+        p = self.build({**s, 'theme': 'ibcs'})
         self.assertEqual(chart_theme(p), 'ibcs')
         self.assertEqual(sorted(appearance(p)['measuresStyle']), ['AC'])
-        self.assertEqual(appearance(self.build({**s, 'theme': 'ibcs'})), appearance(p))
         self.assertNotIn(APPEARANCE, self.build({**s, 'theme': 'plan'})['visualState'])
 
     def test_overlapped_columns_from_a_template_show_actual_and_previous_period(self):
         s = {'label': 'Overlap', 'chartType': 'COLUMN_VERTICAL', 'category': 'Region[Region]',
-             'measures': {'AC': VALUES['AC'], 'PY': VALUES['PY']}}
+             'theme': 'ibcs', 'measures': {'AC': VALUES['AC'], 'PY': VALUES['PY']}}
         styles = appearance(self.build(s))['measuresStyle']
         self.assertEqual({r: (v['fillColor'], v['pattern']) for r, v in styles.items()},
                          {'AC': ('#262626', 'solid'), 'PY': ('#bfbfbf', 'solid')})
@@ -218,7 +223,7 @@ class ChartTheme(unittest.TestCase):
             self.build(spec('C03', 'AC', 'PY', 'FC', theme='dark'))
 
     def test_further_actuals_take_the_additional_actual_roles(self):
-        s = spec('C08', 'AC', chartType='AREA')
+        s = spec('C08', 'AC', chartType='AREA', theme='ibcs')
         s['measures']['AC'] = [VALUES['AC'], 'Metrics[Hours]', VALUES['PY']]
         p = self.build(s)
         self.assertEqual(measure_roles(p), ['AC', 'AC1', 'AC2'])
@@ -246,7 +251,7 @@ class ChartTheme(unittest.TestCase):
         for role, entry in palette['measures'].items():
             style = role_style(role)
             self.assertEqual(entry, {k: style[k] for k in ('fillColor', 'borderColor', 'pattern')})
-        self.assertEqual(palette['variance'], appearance(self.build(spec('C04', 'AC', 'PL')))['variance']['colors'])
+        self.assertEqual(palette['variance'], appearance(self.build(spec('C04', 'AC', 'PL', theme='ibcs')))['variance']['colors'])
         for color in palette['series']:
             channels = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
             self.assertLessEqual(max(channels) - min(channels), 16, color + ' is not a neutral grey')
@@ -315,7 +320,7 @@ class TemplatePages(unittest.TestCase):
     def test_every_template_page_chart_builds_with_the_ibcs_theme(self):
         for page, code, chart_type, bound in TEMPLATE_PAGES:
             with self.subTest(page=page, chartType=chart_type, bound=bound):
-                s = {'label': page + ' chart', 'category': 'Region[Region]',
+                s = {'label': page + ' chart', 'category': 'Region[Region]', 'theme': 'ibcs',
                      'measures': {b: VALUES[b] for b in bound if b in VALUES}}
                 s.update({'recipe': code} if code else {'chartType': chart_type})
                 if 'stack' in bound:
@@ -332,7 +337,7 @@ class TemplatePages(unittest.TestCase):
 
     def test_previous_year_beside_a_table_is_drawn_as_a_previous_period_not_a_plan(self):
         s = {'label': 'AC vs PY', 'chartType': 'COLUMN_HORIZONTAL', 'category': 'Region[Region]',
-             'measures': {'AC': VALUES['AC'], 'PY': VALUES['PY']}}
+             'theme': 'ibcs', 'measures': {'AC': VALUES['AC'], 'PY': VALUES['PY']}}
         styles = appearance(recipe_chart(model(), s, Registry()))['measuresStyle']
         self.assertEqual((styles['PY']['pattern'], styles['PY']['fillColor']), ('solid', '#bfbfbf'))
         self.assertNotIn('PL', styles)
@@ -387,7 +392,7 @@ class DashboardCharts(unittest.TestCase):
         s = {'name': 'IBCS review', 'sheets': [{'name': 'Units', 'rows': ['Region[Region]'], 'columns': ['Period[Month]'],
               'measures': [{'key': 'units', 'label': 'Units', 'kind': 'Native', 'source': 'Metrics[Units]'}]}],
              'dashboards': [{'name': 'Review', 'owner': 'Units', 'slicers': [{'field': 'Region[Region]'}], 'cards': [],
-                             'charts': [spec('C01', 'AC', 'PL', 'FC', 'stack'), spec('C04', 'AC', 'PL')]}]}
+                             'charts': [spec('C01', 'AC', 'PL', 'FC', 'stack', theme='ibcs'), spec('C04', 'AC', 'PL', theme='ibcs')]}]}
         result = build_application(model(), s)
         charts = [o['properties'] for o in result['raw'].values()
                   if o.get('properties', {}).get('chartType') in TEMPLATES]

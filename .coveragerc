@@ -1,0 +1,18 @@
+# Coverage of the shipped runtime only: scripts/runtime, the modules the CLI and the tests import
+# in-process. scripts/plan.py dispatch and scripts/vendor stay out of the measure because unit
+# tests reach them through a subprocess, which coverage.py does not trace.
+#
+# Real HTTPS and timing/polling behaviour belongs to the connected eval tier
+# (tests/run-evals.sh), so those paths carry "# pragma: no cover" with a reason instead of a test.
+# CI separately requires 100% statement and branch coverage for validate.py and transport.py;
+# their refusal paths are exercised offline with malformed fixtures and injected adapters.
+[run]
+branch = True
+source = scripts/runtime
+relative_files = True
+
+[report]
+precision = 1
+show_missing = True
+# Keep measured percentages in CI output; this file owns only the branch-aware ratchet.
+fail_under = 85

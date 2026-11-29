@@ -12,8 +12,6 @@ TOKEN=re.compile(r'\{\{query_id:([^}]+)\}\}')
 DERIVED={'APPEND':(140,'Append Query'),'MERGE':(150,'Merge Query'),'JOIN':(230,'Join Query'),'SQL_SOURCE':(10,'Query from SQL')}
 
 def name(f):return f.get('alias') or f['name']
-def selected_catalog(query):
-    return {g:copy.deepcopy(query['meta'].get(k,[])) for g,k in GROUPS.items()}
 def projected_signature(query,*,measures=False):
     groups=('dimensions','columns')+ (('measures',) if measures else ())
     return [(g,name(f),field_family(f)) for g in groups for f in query['meta'].get(GROUPS[g],[])]
@@ -53,35 +51,6 @@ def query_references(kind,meta):
     if len(ids)!=len(set(ids)):raise ValueError('Duplicate query dependency')
     if kind=='SQL_SOURCE' and set(TOKEN.findall(meta.get('sql','')))!=set(ids):raise ValueError('SQL tokens and metadata query references differ; resolve current numeric IDs before reconstruction')
     return ids
-
-def reconcile_meta(kind,meta,query_map,*,measure_maps=None):
-    """Rewrite explicit execution slots only. query_map can map Q IDs <-> sqlPk.
-
-    Merge measure IDs have their own per-query mapping; never replace them using a
-    query-ID map. Names, literals, unrelated IDs and captions remain byte-equivalent.
-    """
-    out=copy.deepcopy(meta)
-    def mapped(x):
-        key=str(x)
-        if key not in query_map:raise ValueError('Unresolved execution identity: '+key)
-        return query_map[key]
-    if 'queries' in out:
-        refs=out['queries']
-        if kind in ('APPEND','SQL_SOURCE'):out['queries']=[mapped(x) for x in refs]
-        elif kind=='MERGE':
-            for r in refs:
-                old=str(r['id']);r['id']=mapped(old)
-                if measure_maps is not None:
-                    for f in r['sourceMeasures']:
-                        k=(old,str(f['id']))
-                        if k not in measure_maps:raise ValueError('Unresolved merge measure identity')
-                        f['id']=measure_maps[k]
-        elif kind=='JOIN':
-            for r in refs:r['sourceId']=mapped(r['sourceId'])
-        else:raise ValueError('Unknown execution reference profile')
-    if isinstance(out.get('sql'),str):out['sql']=TOKEN.sub(lambda m:'{{query_id:'+str(mapped(m[1]))+'}}',out['sql'])
-    return out
-
 
 def _derived(kind,title,inputs,catalog,config,*,source_id=None,query_id=None):
     if not inputs or len({q['queryId'] for q in inputs})!=len(inputs):raise ValueError('Unique upstream queries required')
@@ -144,27 +113,6 @@ def editable_source(title,visual_id,catalog,*,destination_id,mde_source_id,table
     # Source metadata owns connection details; query metadata owns its catalog.
     return {'sourceGuid':sid,'name':title,'type':'EDITABLE','visualId':visual_id,'meta':meta,'queries':[q.record]}
 
-def lookup_key_check(rows,keys,*,allow_duplicates=False):
-    """Guard a lookup join against unintended row multiplication before composing it."""
-    if not keys:raise ValueError('Lookup key required')
-    seen=set();duplicates=[]
-    for row in rows:
-        key=tuple(row.get(k) for k in keys)
-        if any(v is None for v in key):raise ValueError('Null lookup key')
-        if key in seen:duplicates.append(key)
-        seen.add(key)
-    if duplicates and not allow_duplicates:raise ValueError('Lookup join would multiply rows')
-    return {'uniqueKeys':len(seen),'duplicates':duplicates}
-
-def execution_map(metadata_records):
-    """Query IDs and sqlPk come from readback, never from export list order."""
-    from .consumer_bindings import binding_query_id
-    out={};used=set()
-    for record in metadata_records:
-        q=record.get('id');pk=binding_query_id(record)
-        if q in out or pk in used:raise ValueError('Incomplete/ambiguous native query identity')
-        out[q]=pk;used.add(pk)
-    return out
 
 def construct_query(name,source_id,catalog,steps,*,visual_id=None,kind='PLANNING',query_id=None,semantics=None,owner_columns=None,identity_mode='portable'):
     """Agent-built query spec; no eval or arbitrary method dispatch."""
@@ -176,27 +124,3 @@ def construct_query(name,source_id,catalog,steps,*,visual_id=None,kind='PLANNING
         getattr(q,step['operation'])(**step['arguments'])
     return q.result(semantics or {})
 
-def audit_step_columns(source,query):
-    """Detect stale references using the current source base catalog, not final output.
-    This is a diagnostic: hidden/context columns missing from a snapshot need current
-    source/consumer readback before repair. Unknown transforms are explicit gaps.
-    """
-    fields={name(f) for g in GROUPS for f in source['meta'].get(g,[])};trace=[];issues=[]
-    for step in query['transformationSteps']:
-        code=step['meta']['type'];v=step['meta'].get('value');used=[]
-        if code==50:
-            kept=[name(f) for k in ('sourceDimensions','sourceColumns','sourceMeasures') for f in v.get(k,[])]
-            used=kept+[name(f) for f in v.get('removeColumns',[])]
-        elif code==180:used=[name(x['sourceColumn']) for x in v]
-        elif code==200:used=v['columns']
-        elif code==60:used=[name(v['sourceColumn'])]
-        elif code==310:used=[name(x) for x in v['sourceColumns']]
-        elif code not in (10,130,140,150,170,230):issues.append({'step':step['stepIndex'],'unsupportedType':code})
-        absent=sorted(set(used)-fields)
-        if absent:issues.append({'step':step['stepIndex'],'unavailableFromSourceSnapshot':absent})
-        if code==50:fields=set(kept)
-        elif code in (130,170):fields.add(v['columnName'])
-        elif code==60:fields.discard(used[0]);fields.add(v['columnName'])
-        elif code==310:fields.difference_update(used)
-        trace.append({'step':step['stepIndex'],'type':code,'fields':sorted(fields)})
-    return {'name':query['name'],'queryId':query['queryId'],'issues':issues,'trace':trace}

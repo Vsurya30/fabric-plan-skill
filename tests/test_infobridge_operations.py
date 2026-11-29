@@ -1,6 +1,6 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))  # runtime/ importable under unittest and pytest
 import copy,unittest
-from runtime.bridge import Query,planning_source,portable,validate_graph,reconcile_execution
+from runtime.bridge import Query, planning_source, portable, validate_graph
 from runtime.bridge_operations import *
 
 def field(n,typ='VARCHAR',id=None):return {'id':id or n+'-id','name':n,'alias':n,'type':typ, **({'measureGuid':id or n+'-id','columnType':'DI','isHierarchyColumn':False} if typ=='DOUBLE' else {})}
@@ -12,6 +12,8 @@ def branch(title='one',extra=False):
 def sources_for(*queries):
     extra=any(any(f['name']=='Variance' for f in q['meta']['measures']) for q in queries)
     s=planning_source('People','visual',catalog(extra),[{'id':'Pay-id','name':'Pay'}],[]);s['sourceGuid']='src';s['queries']=list(queries);return s
+def selected_catalog(query):
+    return {g:copy.deepcopy(query['meta'].get(k,[])) for g,k in GROUPS.items()}
 
 class InfoBridgeOperations(unittest.TestCase):
     def test_query_has_complete_null_writeback_and_string_identity(self):
@@ -72,10 +74,6 @@ class InfoBridgeOperations(unittest.TestCase):
         self.assertNotIn('isBaseQuery',s['meta']['queries'][1]);self.assertEqual(s['queries'][0]['transformationSteps'][0]['meta']['type'],230)
         validate_graph(portable([sources_for(a,b),s],e))
         with self.assertRaises(ValueError):join_queries('Lookup',a,b,['Nope'],['Region'],selected_catalog(a))
-    def test_lookup_duplicates_and_null_keys_block_fanout(self):
-        with self.assertRaises(ValueError):lookup_key_check([{'R':'W'},{'R':'W'}],['R'])
-        with self.assertRaises(ValueError):lookup_key_check([{}],['R'])
-        self.assertEqual(lookup_key_check([{'R':'W'},{'R':'E'}],['R'])['uniqueKeys'],2)
     def test_power_table_source_uses_editable_220_not_planning(self):
         s=editable_source('FX','v',catalog(),destination_id='d',mde_source_id='m',table_name='Rates')
         self.assertEqual(s['type'],'EDITABLE');self.assertEqual(s['meta']['source']['infoBridgeSourceType'],220)
@@ -89,27 +87,11 @@ class InfoBridgeOperations(unittest.TestCase):
         with self.assertRaises(ValueError):sql_source('Bad',[a],'select * from {{query_id:unknown}}',selected_catalog(a))
     def test_sql_stale_numeric_reference_is_diagnostic(self):
         with self.assertRaises(ValueError):query_references('SQL_SOURCE',{'queries':['1'],'sql':'select * from {{query_id:Qone}}'})
-    def test_nested_reconciliation_preserves_captions_measure_ids_and_literals(self):
-        m={'queries':[{'id':'Qone','sourceMeasures':[{'id':'17','name':'Pay'}]}],'caption':'Qone'}
-        o=reconcile_meta('MERGE',m,{'Qone':'4'});self.assertEqual(o['queries'][0]['id'],'4');self.assertEqual(o['queries'][0]['sourceMeasures'][0]['id'],'17');self.assertEqual(o['caption'],'Qone')
-        o=reconcile_meta('MERGE',m,{'Qone':'4'},measure_maps={('Qone','17'):'29'});self.assertEqual(o['queries'][0]['sourceMeasures'][0]['id'],'29')
-        o=reconcile_meta('JOIN',{'queries':[{'sourceId':'Qone','sourceName':'Qone','joinColumnName':['Qone']}]},{'Qone':4})
-        self.assertEqual(o['queries'][0]['sourceId'],4);self.assertEqual(o['queries'][0]['sourceName'],'Qone')
-        q={'type':'SQL_SOURCE','meta':{'queries':['Qone'],'sql':"select * from {{query_id:Qone}} where X='Qone'"},'transformationSteps':[]}
-        o=reconcile_execution(q,{'Qone':'4'});self.assertIn('{{query_id:4}}',o['meta']['sql']);self.assertIn("X='Qone'",o['meta']['sql'])
-    def test_execution_mapping_uses_sqlpk_not_array_position(self):
-        self.assertEqual(execution_map([{'id':'Qx','sqlPk':'19'},{'id':'Qy','sqlPk':4}]),{'Qx':'19','Qy':'4'})
-        with self.assertRaises(ValueError):execution_map([{'id':'Qx','sqlPk':1},{'id':'Qy','sqlPk':1}])
     def test_missing_edges_and_cycles_rejected(self):
         a,b=branch(),branch('two');s,e=append_queries('Stack',[a,b],selected_catalog(a))
         with self.assertRaises(ValueError):portable([sources_for(a,b),s],e[:1])
         e[0]['queryId']=s['queries'][0]['queryId'];s['meta']['queries'][0]=e[0]['queryId'];s['queries'][0]['meta']['queries'][0]=e[0]['queryId']
         with self.assertRaises(ValueError):portable([sources_for(a,b),s],e)
-    def test_step_catalog_flags_year_only_when_absent_at_that_stage(self):
-        a=branch();a['transformationSteps'][1]['meta']['value']['sourceColumns']=[field('Year','INTEGER')]
-        source=sources_for(a);report=audit_step_columns(source,a)
-        self.assertIn('Year',report['issues'][0]['unavailableFromSourceSnapshot'])
-        source['meta']['columns'].append(field('Year','INTEGER'));self.assertEqual(audit_step_columns(source,a)['issues'],[])
     def test_query_spec_is_sequential_and_does_not_eval(self):
         q=construct_query('q','s',catalog(),[{'operation':'pivot','arguments':{'rows':['Region'],'columns':['Month'],'measures':{'Pay':'sum'}}},{'operation':'add','arguments':{'name':'Total','expression':'"Pay"*2','output_id':'derived','requires':['Pay']}}])
         self.assertEqual([s['meta']['type'] for s in q['transformationSteps']],[10,50,130])

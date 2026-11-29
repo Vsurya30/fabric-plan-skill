@@ -7,11 +7,13 @@ the IBCS recipe catalog. A definition carries what the product saves when a
 chart is added: both chartType selectors and the pivot assignments. The chart
 derives its template state on first render.
 
-Every chart built here also saves the chart's own IBCS theme with that theme's
-measure and variance colors, so it keeps IBCS scenario notation under any Plan
-theme; "theme": "plan" opts a chart out. The rest of the IBCS look (data labels,
-ranking, deviation callouts, number format) is not written here; see
-references/ibcs-charts.md.
+A chart follows the Plan theme unless its spec says `"theme": "ibcs"`, which saves
+the chart's own IBCS theme with that theme's measure and variance colors so it keeps
+IBCS scenario notation under any Plan theme. A "style" on the chart spec writes its
+switch-free data labels separately through runtime.chart_styling. Its background,
+global font, AI-schema theme and variance labels need explicit "aiSchema": true and a
+host with planningAIAssistant enabled. The rest of the IBCS look (ranking, deviation
+callouts, number format) is not written here; see references/ibcs-charts.md.
 """
 import copy
 from functools import lru_cache
@@ -70,7 +72,7 @@ RECIPES = {
 
 # A panel recipe is one chart per measure: related drivers have their own scales, so each gets its own panel.
 PANEL_RECIPES = {'C11'}
-SPEC_KEYS = {'label', 'recipe', 'chartType', 'category', 'stack', 'measures', 'theme'}
+SPEC_KEYS = {'label', 'recipe', 'chartType', 'category', 'stack', 'measures', 'theme', 'style'}
 MEASURE_KEYS = {'field', 'aggregation', 'label'}
 
 
@@ -266,10 +268,12 @@ def recipe_chart(model, spec, registry, *, query_fields=()):
 
     spec: {"label", "recipe" and/or "chartType", "category", optional "stack",
     "measures": {"AC": field or {"field", "aggregation", "label"} (a list for
-    LINE/AREA), "PY"/"PL"/"FC": ...}, optional "theme"}. Field IDs come from the
-    current model or a registered query catalog; nothing is inferred from labels.
-    The chart keeps the IBCS chart theme, whether it names a recipe or only a
-    "chartType"; "theme": "plan" leaves it on the Plan theme.
+    LINE/AREA), "PY"/"PL"/"FC": ...}, optional "theme" and optional "style"}.
+    Field IDs come from the current model or a registered query catalog; nothing is
+    inferred from labels.
+    A chart follows the Plan theme by default; "theme": "ibcs" saves the IBCS
+    chart theme, whether the spec names a recipe or only a "chartType". "style" is the chart's
+    background, font and data-label formatting; see runtime.chart_styling.
     """
     from .chart_filters import ensure_chart_filters
     from .construct import field
@@ -282,7 +286,7 @@ def recipe_chart(model, spec, registry, *, query_fields=()):
         if not isinstance(spec.get(key), str) or not spec[key].strip():
             raise ValueError('Recipe chart needs a non-empty ' + key)
     code, chart_type = resolve_chart_type(spec)
-    theme = spec.get('theme', 'ibcs')
+    theme = spec.get('theme', 'plan')
     if theme not in CHART_THEMES:
         raise ValueError('Chart theme is ' + ' or '.join(CHART_THEMES) + ', not ' + repr(theme))
     raw = spec.get('measures')
@@ -323,11 +327,17 @@ def recipe_chart(model, spec, registry, *, query_fields=()):
     p['visualState']['chartType'] = chart_type
     p['pivotAssignments'] = assignments
     p = ensure_chart_filters(p)
-    return apply_chart_theme(p) if theme == 'ibcs' else p
+    if theme == 'ibcs':
+        p = apply_chart_theme(p)
+    if spec.get('style'):
+        from .chart_styling import apply_chart_style
+        p = apply_chart_style(p, spec['style'])
+    return p
 
 
 def describe(properties):
     """Summarize a chart's template, bucket bindings and theme for a design brief or readback."""
+    from .chart_styling import chart_style, data_labels, theme_owned_fields
     vs = properties.get('visualState', {})
     chart_type = properties.get('chartType', vs.get('chartType'))
     buckets = {}
@@ -336,4 +346,7 @@ def describe(properties):
     codes = [code for code, (_, types, _) in RECIPES.items() if chart_type in types]
     return {'chartType': chart_type, 'recipes': codes, 'buckets': copy.deepcopy(buckets),
             'selectorsAgree': properties.get('chartType') == vs.get('chartType'),
-            'theme': chart_theme(properties)}
+            'theme': chart_theme(properties), 'style': chart_style(properties),
+            # Read back apart: the labels need no feature switch, but a theme change strips the
+            # fields named in labelThemeFields. The schema needs the switch.
+            'dataLabels': data_labels(properties), 'labelThemeFields': theme_owned_fields(properties)}

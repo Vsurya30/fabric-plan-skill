@@ -5,6 +5,7 @@ import io
 import re
 import shlex
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -13,13 +14,49 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^]\n]*\]\(([^)\s]+)\)")
 PLAN_COMMAND = re.compile(r"python (plan\.py [^`\n]*)")
+# This is a standalone skill: no shipped document may link outside the package.
+SHARED_AUTH_TARGETS = {}
+
+
+def outside_root_links(document):
+    for target in LINK.findall(document.read_text(encoding="utf-8")):
+        url = urlsplit(target)
+        if url.scheme or url.netloc or not url.path:
+            continue
+        path = (document.parent / unquote(url.path)).resolve()
+        if path != ROOT and ROOT not in path.parents:
+            yield target, path
+
+
+def unapproved_outside_links():
+    documents = sorted({ROOT / 'SKILL.md', ROOT / 'README.md',
+                        *(ROOT / 'references').rglob('*.md')})
+    for document in documents:
+        approved = SHARED_AUTH_TARGETS.get(document.relative_to(ROOT).as_posix(), set())
+        for target, path in outside_root_links(document):
+            if target not in approved:
+                yield document.relative_to(ROOT).as_posix(), target, path
+
+
+class PackageLinkBoundary(unittest.TestCase):
+    def test_relative_links_outside_package_require_exact_approval(self):
+        with tempfile.TemporaryDirectory() as directory:
+            document = Path(directory) / 'guide.md'
+            document.write_text('[escape](../outside.md)\n', encoding='utf-8')
+            outside = list(outside_root_links(document))
+            self.assertEqual([target for target, _ in outside], ['../outside.md'])
+
+    def test_shipped_markdown_links_stay_inside_the_package(self):
+        self.assertEqual(list(unapproved_outside_links()), [])
 
 
 def local_links(document):
     for target in LINK.findall(document.read_text(encoding="utf-8")):
         url = urlsplit(target)
         if not url.scheme and not url.netloc and url.path:
-            yield (document.parent / unquote(url.path)).resolve()
+            path = (document.parent / unquote(url.path)).resolve()
+            if path == ROOT or ROOT in path.parents:
+                yield path
 
 
 def heading_slug(heading):
@@ -29,6 +66,14 @@ def heading_slug(heading):
 
 
 class SkillReferences(unittest.TestCase):
+    def test_token_guidance_is_self_contained(self):
+        """The skill explains token acquisition itself; it points at no other skill's docs."""
+        for document in (ROOT / "SKILL.md", ROOT / "README.md", ROOT / "references/plan-rest-api.md"):
+            text = document.read_text(encoding="utf-8")
+            with self.subTest(document=document.name):
+                self.assertIn("az account get-access-token --resource https://api.fabric.microsoft.com", text)
+                self.assertNotRegex(text, r"COMMON-(?:CORE|CLI)|\bcommon/|plan-cli|sqldb-cli|skills-for-fabric")
+
     def test_all_markdown_guides_are_one_hop_from_skill(self):
         guides = set((ROOT / "references").rglob("*.md"))
         links = set(local_links(ROOT / "SKILL.md"))

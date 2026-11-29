@@ -99,6 +99,5 @@ class BuilderContracts(unittest.TestCase):
         keys=s['style']['DEFAULT']['shapeState']['cornerRadius'].keys()
         self.assertEqual(set(keys),{'radiusTopLeft','radiusTopRight','radiusBottomRight','radiusBottomLeft','isCustomCornerRadius','isEnabled'})
         self.assertEqual(s['navigatorButtonState']['pageDestinationId'],'201')
-        with self.assertRaises(ValueError):navigator_api.validate_targets(s,['202'],[])
         with self.assertRaises(ValueError):navigator_api.state(web_url='https://example.invalid')
 if __name__=='__main__':unittest.main()

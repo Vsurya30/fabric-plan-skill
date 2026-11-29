@@ -5,7 +5,7 @@ from runtime.matrix_formatting import compile_formatting,symbolic_rules,CF_SNAPS
 from runtime.planning_presentation import build_application,application_defaults
 from runtime.workflow import preflight,SUPPORTED
 from runtime.scope import prepare_scope
-from runtime.forecast_review import apply_negative_variance,negative_variance_rule
+from runtime.forecast_review import apply_negative_variance
 from runtime.codec import load
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -73,7 +73,6 @@ class CurrentCFContractTests(unittest.TestCase):
   self.assertNotIn('cfProps',compile_formatting(state(),{'rules':[]})['state'])
 
  def test_forecast_helper_uses_current_shared_contract(self):
-  r=negative_variance_rule(AMOUNT);self.assertTrue(r['name'].startswith(AMOUNT));self.assertTrue(r['newRule'])
   out=apply_negative_variance({'visualState':state()},AMOUNT)
   self.assertEqual(out['visualState']['cfProps'],out['visualState']['jet_cfProps'])
   self.assertEqual(out,apply_negative_variance(out,AMOUNT))

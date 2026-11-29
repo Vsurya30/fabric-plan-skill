@@ -29,7 +29,8 @@ and `numeric_output_fields` for complete current catalog descriptors;
 `resolve_assignment`/`assert_resolved` verify ownership, output ID and captions.
 The default additive identity hashes the exact `SUM__queryId[outputFieldId]`
 assignment key. Do not rehash existing persisted internal formula identities.
-`execution_map` retains the current OneLake ID; SQL profiles use the returned pk.
+The consumer readback keys each entry by the current OneLake ID; SQL profiles use
+the returned pk.
 
 Pass resolved numeric outputs in the build specification's `queryFields` list.
 Planning Native Values can reference those exact keys; dashboards can use them

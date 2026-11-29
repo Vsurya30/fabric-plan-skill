@@ -90,7 +90,6 @@ class IndependentScopeTests(unittest.TestCase):
         def operation(client,workspace,action,plan_id=None,**kwargs):
             nonlocal server
             actions.append(action)
-            if action=='create-blank':return {'body':{'id':'synthetic-new-plan'},'status':201}
             if action=='export':return {'body':pack(server),'status':200}
             if action=='update':server=unpack(kwargs['definition']);return {'body':{},'status':200}
             raise AssertionError(action)

@@ -69,7 +69,7 @@ def table_from_request(request):
 
     Supply either ``table`` (physical metadata, e.g. from ``sql_definition.physical_table``)
     or ``catalog`` = ``{"schema", "table", "rows", "unique_rows"}`` holding the
-    sqldb-cli results of ``PHYSICAL_METADATA_SQL`` and ``UNIQUE_METADATA_SQL``.
+    SQL client results of ``PHYSICAL_METADATA_SQL`` and ``UNIQUE_METADATA_SQL``.
     ``columns`` overrides product defaults per physical column. Optional
     ``forms``/``automations`` are added as definition parts of the same visual.
     """

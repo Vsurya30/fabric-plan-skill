@@ -7,7 +7,6 @@ from runtime.construct import build
 from runtime.identity import Registry
 from runtime.filters import selection,forward_filters,audit_context,prepare_context
 from runtime.intelligence import slicer,card,rectangles,slicer_placement
-from runtime.readback import verify_authored
 from runtime.codec import pack,unpack,parts
 from runtime.scope import prepare_scope
 from runtime.workflow import SUPPORTED,preflight
@@ -179,13 +178,4 @@ class DashboardConstruction(unittest.TestCase):
         p=card(m,spec,Registry(),query_fields=[f]);self.assertEqual(p['pivotAssignments'][0]['queryId'],'Qcurrent')
         with self.assertRaises(ValueError):card(m,spec,Registry())
 
-class GeometryTransaction(unittest.TestCase):
-    def test_readback_phased_override_does_not_skip_context_or_direct_visuals(self):
-        m,s=example();b=build(m,s);d=b['dashboardIdentities'][0];actual=copy.deepcopy(b['raw'])
-        actual['definition.json']['sheets'][1]['isHidden']=False
-        actual[f'sheets/{d["sheetGuid"]}/sheet.json']['properties']['reactiveVisualProperties']=[{'visualId':'999','properties':{'position':{'x':24,'y':500}}}]
-        with self.assertRaises(ValueError):verify_authored(actual,b['raw'])
-        source=b['identities'][0];path=f'sheets/{source["sheetId"]}/visuals/{source["visualId"]}/properties.json'
-        actual[path]['properties']['superFilterAssignments']=[]
-        with self.assertRaises(ValueError):verify_authored(actual,b['raw'])
 if __name__=='__main__':unittest.main()
