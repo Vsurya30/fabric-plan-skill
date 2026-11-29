@@ -11,7 +11,9 @@ runtime to construct, validate and deploy Plan content.
 > This is a Lumel-maintained community project, not an official Microsoft
 > product. The repository uses only public Fabric APIs for the Plan lifecycle. New
 > reports set sheet visibility in the initial public create request.
-> Role-specific Home layout is not supported by this skill.
+> Role-specific Home cards, layout and priority can be prepared locally by this
+> skill but are not published: the public create request publishes the Home
+> layout visible to everyone.
 
 The public Create Plan request places each embedded Planning matrix on its dashboard. The original Planning sheet is hidden in Explorer when a visible dashboard embeds it. Its GUID continues to identify the grid for cross-sheet formulas and From Sheets bindings. For wide dashboards, the default layout puts navigation and slicers on the left, the matrix above the charts, and aligns the bottom edges. Supply the inner Reading viewport dimensions to size the layout for a particular display.
 
@@ -31,7 +33,7 @@ folder or `_build/`.
 
 | Area | Coverage |
 |---|---|
-| Plan lifecycle | Discover workspaces and models, create a new Plan, export and update its definition, deploy and read back; list, inspect, rename and delete Plans |
+| Plan definition | Discover workspaces and models, export, create with a complete definition, update and read back a Plan definition, and validate a local candidate. Empty-item creation, rename and delete belong to the enterprise `plan-cli` skill (see [Safety](#safety)) |
 | Planning sheets | Input measures (number, text, checkbox, person, select, date), formulas and formula equality, forecasts and time intelligence, roll-forward balances, totals, measure hierarchies, anchors for business-grain assumptions, measure-weighted allocation rules, numeric input constraints |
 | Intelligence dashboards | Page Navigators, integrated variance charts, chart visual filters, Matrix formatting, conditional formatting, typography and layout defaults, embedded Planning and PowerTable visuals |
 | Home | Home content and business navigation within the public Plan definition |
@@ -41,6 +43,11 @@ folder or `_build/`.
 | Dimensions | Dimension ID mapping, leaf keys and native XXH3 dimension hashing |
 | Checks and repair | Definition validation, import-contract checks, layout and presentation audits, formatting and property repair that preserves IDs and stored values |
 | Business recipes | Five local construction examples (below); building a recipe does not verify live behavior |
+
+`build` and `provision` also apply this package's own authoring baseline: Arial on authored
+text, a visible Home page, an Intelligence dashboard per Planning sheet and a Page Navigator
+per dashboard. Fabric does not require those, and no option declines them; a Plan that skips
+part of the baseline fails `check-application-defaults` rather than passing with a note.
 
 ### Business use cases
 
@@ -60,9 +67,12 @@ folder or `_build/`.
   executable when it is not on `PATH`.
 - A Fabric workspace on a capacity that supports Plan, a Power BI semantic model,
   and permission to create or edit Plan items.
-- For live operations, an access token in the `FABRIC_TOKEN` environment variable
-  (for example from `az account get-access-token`). Local and offline commands
-  need no token. Never write tokens into files.
+- For live operations, an access token in the `FABRIC_TOKEN` environment variable, issued for
+  `https://api.fabric.microsoft.com` (for example from `az account get-access-token --resource
+  https://api.fabric.microsoft.com`). Token acquisition is owned by the shared Fabric skills
+  docs: [COMMON-CORE](../../common/COMMON-CORE.md) section "Authentication & Token Acquisition"
+  and [COMMON-CLI](../../common/COMMON-CLI.md) section "Authentication Recipes".
+  Local and offline commands need no token. Never write tokens into files.
 
 ## Install
 
@@ -70,17 +80,21 @@ The skill folder is the repository root (`SKILL.md` is at the top), and the skil
 is named `fabric-plan-skill`, the same as the repository. Clone it into your
 agent's skills directory; the default clone folder already has the right name.
 
-| Client | Location |
+| Client | Skills directory |
 |---|---|
-| GitHub Copilot | `~/.copilot/skills/fabric-plan-skill` |
-| Claude Code | `~/.claude/skills/fabric-plan-skill` (or `.claude/skills/fabric-plan-skill` in a project) |
+| GitHub Copilot | `~/.copilot/skills/` |
+| Claude Code | `~/.claude/skills/` (or `.claude/skills/` in a project) |
 | Other clients | Follow the client's skill-installation instructions |
 
-For example, for GitHub Copilot:
+Clone whichever repository you install from into that directory, keeping the
+skill name as the folder name:
 
 ```text
-git clone https://github.com/lumeltech/fabric-plan-skill.git ~/.copilot/skills/fabric-plan-skill
+git clone <repository-url> ~/.claude/skills/fabric-plan-skill
 ```
+
+When this skill is available from the shared Fabric skills repository, install
+it from there instead so you receive the enterprise-reviewed copy.
 
 Start a new agent session, then ask, for example:
 
@@ -152,12 +166,13 @@ shared workspace: [the evals guide in tests/evals/](tests/evals/).
 
 - Workspace writes need an explicit destination file that names the workspace,
   the allowed public hosts and `authorizedMutation`; local commands never write.
-  Deleting a Plan also needs `confirmDeletePlanId` and the Plan's current
-  display name.
 - Operations without a supported public route are out of scope. They are recorded
   with their reason and the public part that remains in
   [`assets/catalog/api-contract-gaps.json`](assets/catalog/api-contract-gaps.json); report them as
   unavailable rather than routing around them.
+- Creating an empty Plan item, renaming a Plan and deleting a Plan are owned by the enterprise
+  `plan-cli` skill. This package offers `python scripts/plan.py api create` only with a complete
+  definition, under the same authorization and confirmation rules.
 - Public Fabric requests include
   `x-ms-fabric-skill: fabric-plan-skill` for skill-level telemetry.
 - Credentials come only from environment variables; none are stored.
@@ -171,4 +186,26 @@ shared workspace: [the evals guide in tests/evals/](tests/evals/).
 MIT; see [LICENSE](LICENSE). `scripts/vendor/lzutf8` is Copyright (c) 2014-2018 Rotem Dan,
 under the MIT license in `scripts/vendor/lzutf8/LICENSE.txt`.
 
-Microsoft and Microsoft Fabric are trademarks of the Microsoft group of companies.
+### IBCS
+
+The chart conventions in [references/ibcs-charts.md](references/ibcs-charts.md) follow the
+International Business Communication Standards (IBCS). [The publisher's terms](https://www.ibcs.com/terms-of-use/)
+state that the IBCS® Standards are published under the
+[Creative Commons Attribution Share-Alike 4.0 International licence](https://creativecommons.org/licenses/by-sa/4.0/)
+and may be used without a licence fee when that licence's conditions are met. The same terms restrict
+other material on the site to personal use only unless the copyright owner permits otherwise.
+
+This package copies neither Standards text, figures or tables nor other ibcs.com material. The guides
+summarize concepts in their own words and name sections only as pointers; the colors, patterns and
+fills that `scripts/runtime/ibcs_charts.py` and `scripts/runtime/ibcs_report.py` save are values from
+the product's own IBCS chart theme.
+
+**Contribution gate.** MIT applies to this package's original code and guide text. Whether these
+summaries are adaptations subject to CC BY-SA 4.0 is a legal determination, not one this repository
+can settle. Before contributing the IBCS guide or runtime externally, Lumel counsel must confirm in
+writing that distribution under MIT is permitted or specify the required attribution, relicensing or
+exclusion. Do not add IBCS documents, manuals, figures, tables or posters here.
+
+Microsoft and Microsoft Fabric are trademarks of the Microsoft group of companies. IBCS® is a
+registered trademark of the IBCS Institute, which owns and oversees the mark. Mention of either
+mark does not imply endorsement, certification or sponsorship.

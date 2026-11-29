@@ -155,17 +155,6 @@ def planning_source(name,visual_id,catalog,include_measures,include_scenarios,ho
             if k not in model_reference:raise ValueError('Complete current source model reference required')
             out['meta'][k]=model_reference[k]
     return out
-def append_source(name,inputs):
-    append_check(inputs); sid=guid(); qid='Q'+guid().replace('-',''); meta=copy.deepcopy(inputs[0]['meta'])
-    # Source/query outputs are selected catalogs; never carry old caches.
-    for g,s in GROUPS.items(): meta[g]=copy.deepcopy(meta[s])
-    meta['queries']=[q['queryId'] for q in inputs]
-    q={'queryId':qid,'sourceId':sid,'name':name,'type':'APPEND','visualId':None,'meta':copy.deepcopy(meta),
-       'writebackDestinations':[],'writebackSettings':None,
-       'transformationSteps':[{'queryId':qid,'stepIndex':1,'notes':None,'meta':{'type':140,'name':'Append Query','description':'','value':{}}}]}
-    src={'sourceGuid':sid,'name':name,'type':'APPEND','visualId':None,'meta':meta,'queries':[q]}
-    edges=[{'linkedQueryGuid':guid(),'queryId':x['queryId'],'sourceId':sid,'visualId':x.get('visualId')} for x in inputs]
-    return src,edges
 def portable(sources,edges):
     out={'$schema':schema('ConnectedPlanning/Infobridge'),'sources':copy.deepcopy(sources),'linkedQueries':copy.deepcopy(edges),'queryGroups':[]}
     for s in out['sources']:
@@ -200,36 +189,3 @@ def validate_graph(graph):
             smeta=sources[q['sourceId']].get('meta')
             if smeta is not None and set(query_references(q['type'],smeta))!=set(deps[qid]):raise ValueError('Source execution references differ from edges')
     return acyclic(deps)
-def reconcile_assignments(assignments,mappings,catalog):
-    """Map portable (query, field) to canonical actual catalog identity, never by label."""
-    out=copy.deepcopy(assignments)
-    keys=['id','sourceId','queryId','tableName','tableId','infoBridgeSourceId','infoBridgeSourceGuid','sourceType']
-    for a in out:
-        if a.get('sourceType')!='InfoBridge': continue
-        lookup=(a['queryId'],a['sourceId'])
-        if lookup not in mappings: raise ValueError('Unresolved output-field mapping')
-        wanted=mappings[lookup]
-        matches=[c for c in catalog if c['queryId']==wanted['queryId'] and c['id']==wanted['id'] and c['sourceType']=='InfoBridge']
-        if len(matches)!=1: raise ValueError('Missing or ambiguous destination catalog field')
-        c=matches[0]
-        for k in keys:
-            if k in c: a[k]=copy.deepcopy(c[k])
-            elif k in ('tableId','infoBridgeSourceId','infoBridgeSourceGuid'): a.pop(k,None)
-    return out
-def reconcile_execution(query,query_map):
-    """Only SQL tokens and explicit query lists. Does not replace arbitrary GUIDs."""
-    out=copy.deepcopy(query)
-    from .bridge_operations import reconcile_meta
-    out['meta']=reconcile_meta(out.get('type','APPEND'),out['meta'],query_map)
-    def tokens(v):
-        def sub(m):
-            if m.group(1) not in query_map: raise ValueError('Unknown SQL execution query')
-            return '{{query_id:'+str(query_map[m.group(1)])+'}}'
-        return re.sub(r'\{\{query_id:([^}]+)\}\}',sub,v)
-    # Explicit known expression fields only; never a recursive global rewrite.
-    for t in out['transformationSteps']:
-        v=t['meta'].get('value')
-        if isinstance(v,dict):
-            for k in ('formulaQuery','sqlQuery'):
-                if isinstance(v.get(k),str): v[k]=tokens(v[k])
-    return out

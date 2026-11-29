@@ -2,7 +2,7 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 import copy,unittest
 from unittest.mock import Mock,patch
 from tempfile import TemporaryDirectory
-from runtime.storage_context import signature,require_same,query_contract,require_query,audit_links
+from runtime.storage_context import signature,require_same,query_contract,require_query
 from runtime.consumer_bindings import numeric_output_fields
 from runtime.construct import build,planning
 from runtime.identity import Registry
@@ -81,11 +81,6 @@ class StorageContextTests(unittest.TestCase):
         proof=query_contract(q,[self.props],{'Version[Name]':'v'})
         field=numeric_output_fields(q,storage_context=proof)[0]
         planning(self.model,s,Registry(),query_fields=[field])
-
-    def test_saved_consumer_audit(self):
-        p=copy.deepcopy(self.props);p['pivotAssignments'].append({'sourceType':'Visual','visualId':'21','bucketId':'ameasure'})
-        result=audit_links(p,[{'visualId':'21','properties':self.props}])
-        self.assertEqual(result['links'],1)
 
     def test_no_storage_context_is_valid_without_forcing_version(self):
         a={'rows':['Product[Name]'],'columns':['Time[Month]']}

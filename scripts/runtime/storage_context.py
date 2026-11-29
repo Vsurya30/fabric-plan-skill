@@ -93,16 +93,3 @@ def require_query(contract,destination,query_id):
     if set(contract.get('outputMap',{}))!=set(contract['signature']):
         raise ValueError('Query context lineage is incomplete')
     return {'status':'matched-query-storage-context','fields':list(contract['signature']),'runtimeInputIsolation':'not-tested'}
-
-
-def audit_links(destination,owners,query_contracts=None):
-    """Audit Planning From Sheets/Queries consumers against their actual owners."""
-    results=[];query_contracts=query_contracts or {}
-    for a in destination.get('pivotAssignments',[]):
-        if a.get('sourceType')=='Visual':
-            matches=[o for o in owners if str(o['visualId'])==str(a.get('visualId'))]
-            if len(matches)!=1:raise ValueError('Resolve one current linked source owner for context validation')
-            results.append(require_same(matches[0]['properties'],destination))
-        elif a.get('sourceType')=='InfoBridge':
-            qid=str(a.get('queryId'));results.append(require_query(query_contracts.get(qid),destination,qid))
-    return {'links':len(results),'checks':results,'runtimeInputIsolation':'not-tested'}

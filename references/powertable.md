@@ -3,11 +3,10 @@
 Choose the source state before planning. `fabric-plan-skill` owns the PowerTable
 definition (`source.json`, `columnConfigs.json`, `sourceSettings.json`,
 `properties.json`, `forms.json`, `automations.json`) and the Fabric Plan
-lifecycle. The external `sqldb-cli` companion owns SQL catalog inspection, DDL,
-DML and read-only T-SQL:
-<https://github.com/microsoft/skills-for-fabric/tree/main/skills/sqldb-cli>.
-Install or attach it separately. A Plan-definition request alone never
-authorizes a database write.
+lifecycle. The external `sqldb-cli` skill, a sibling of this one in the shared Fabric
+skills, owns SQL catalog inspection, DDL, DML and read-only T-SQL. Install or
+attach it separately. A Plan-definition request alone never authorizes a database
+write.
 
 | UI creation mode | Route in this skill | `creation_mode` |
 |---|---|---|

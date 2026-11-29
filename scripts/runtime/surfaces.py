@@ -76,14 +76,6 @@ def powertable_source(table,connection,explicit=False,*,require_metadata=True):
         from .powertable_config import resolved_source_meta
         result['source']['meta']=resolved_source_meta(connection)
     return result
-def reconcile_column_configs(existing,intended,allow_delete=False):
-    old={x['columnGuid']:x for x in existing}; new={x['columnGuid']:x for x in intended}
-    if len(new)!=len(intended): raise ValueError('Duplicate column GUID')
-    if not allow_delete:
-        for k,v in old.items(): new.setdefault(k,copy.deepcopy(v))
-    for v in new.values():
-        if not {'columnGuid','columnName','columnType','columnMeta','displayName'}<=v.keys(): raise ValueError('Incomplete PowerTable column')
-    return list(new.values())
 PHYSICAL_METADATA_SQL="""SELECT s.name AS schema_name,t.name AS table_name,t.type AS physical_type,
 c.column_id,c.name AS column_name,ty.name AS type_name,c.max_length,c.precision,c.scale,
 c.is_nullable,c.is_identity,c.is_computed,

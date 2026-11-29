@@ -6,6 +6,7 @@ import copy
 import io
 import json
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -20,9 +21,34 @@ from runtime.scope import prepare_scope
 from runtime.workflow import preflight, SUPPORTED
 
 ROOT=Path(__file__).resolve().parents[1]
+SECOND_HOP = re.compile(r'(?i)(?:[\w/-]+\.md\b|plan\.py (?:discover|reference)\b)')
+SHARED_AUTH_LINK = re.compile(r'\[[^\]]+\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)')
+SHARED_AUTH_TARGETS = {
+    'plan-rest-api.md': {'../../../common/COMMON-CORE.md', '../../../common/COMMON-CLI.md'},
+}
+
+
+def strip_shared_auth_links(document, text):
+    allowed = SHARED_AUTH_TARGETS.get(document.relative_to(ROOT / 'references').as_posix(), set())
+
+    def replace(match):
+        target = match.group(1).partition('#')[0]
+        return '' if target in allowed else match.group(0)
+
+    return SHARED_AUTH_LINK.sub(replace, text)
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_shared_auth_exception_requires_exact_guide_depth(self):
+        root = ROOT / 'references'
+        self.assertEqual(
+            strip_shared_auth_links(root / 'plan-rest-api.md',
+                                    '[CORE](../../../common/COMMON-CORE.md#auth)'), '')
+        for text in ('[CORE](../../../../common/COMMON-CORE.md)',
+                     '[CORE](../../../common/OTHER.md)', 'COMMON-CORE.md'):
+            with self.subTest(text=text):
+                self.assertEqual(strip_shared_auth_links(root / 'plan-rest-api.md', text), text)
+
     def test_every_leaf_guide_is_reachable_without_a_second_hop(self):
         import plan
         root = ROOT / 'references'
@@ -38,7 +64,7 @@ class DiscoveryTests(unittest.TestCase):
                 plan.main()
             text = (root / file).read_text(encoding='utf-8-sig')
             self.assertEqual(out.getvalue().strip(), text.strip())
-            self.assertNotRegex(text, r'(?i)(?:[\w/-]+\.md\b|plan\.py (?:discover|reference)\b)')
+            self.assertNotRegex(strip_shared_auth_links(root / file, text), SECOND_HOP)
 
     def test_catalog_exposes_only_local_or_public_operations(self):
         data = catalog()
@@ -51,7 +77,7 @@ class DiscoveryTests(unittest.TestCase):
             self.assertIn(action['phase'], {'local', 'public-read', 'public-write'})
             if action['phase'] in {'public-read','public-write'}:
                 self.assertIn(action['command'].split()[2:4], [['api', 'export'], ['api', 'create'], ['api', 'update'],
-                                                               ['api', 'list'], ['api', 'get'], ['api', 'rename'], ['api', 'delete']])
+                                                               ['api', 'list'], ['api', 'get']])
 
     def test_every_advertised_callable_exists(self):
         for op in catalog()['actions'].values():

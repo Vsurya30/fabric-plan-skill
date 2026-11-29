@@ -11,7 +11,7 @@ operation poll and result read carries `x-ms-fabric-skill: fabric-plan-skill`.
 ## Contents
 
 - [Operations and access](#operations-and-access)
-- [Listing, reading, renaming and deleting](#listing-reading-renaming-and-deleting)
+- [Listing and reading](#listing-and-reading)
 - [Preconditions and request content](#preconditions-and-request-content)
 - [Responses and errors](#responses-and-errors)
 - [How the bundled transport behaves](#how-the-bundled-transport-behaves)
@@ -26,42 +26,42 @@ operation poll and result read carries `x-ms-fabric-skill: fabric-plan-skill`.
 | Update Plan Definition | `api update` | Read and write on the Plan | `Item.ReadWrite.All` | Yes |
 | List Plans | `api list` | Viewer workspace role | `Workspace.Read.All` or `Workspace.ReadWrite.All` | No, paged |
 | Get Plan | `api get` | Read on the Plan | `Item.Read.All` or `Item.ReadWrite.All` | No |
-| Update Plan (name, description) | `api rename` | Read and write on the Plan | `Item.ReadWrite.All` | No |
-| Delete Plan | `api delete` | Write on the Plan | `Item.ReadWrite.All` | No |
 
-All seven operations accept users, service principals and managed identities. A
+Creating an empty Plan item, renaming one and deleting one are public Fabric APIs but are not
+run by this package: they belong to the enterprise `plan-cli` skill. Use `plan-cli` for those
+item lifecycle writes and keep this skill for definition-bearing creation, authoring, validation
+and read-only inspection.
+
+All five operations above accept users, service principals and managed identities. A
 delegated scope and a workspace or item permission are separate requirements: a
 token with the right scope still fails without the role, and the reverse.
+
+How to obtain that token — Entra flows, the API audience and the `az` recipes — is
+owned by the shared Fabric skills docs, not this guide: [COMMON-CORE](../../../common/COMMON-CORE.md)
+section Authentication & Token Acquisition, and [COMMON-CLI](../../../common/COMMON-CLI.md)
+section Authentication Recipes.
 
 Applying `.platform` metadata through the generic item update with metadata
 enabled is not run here; keep the exported `.platform` part unchanged in an
 update.
 
-## Listing, reading, renaming and deleting
+## Listing and reading
 
-These commands use the same destination file as the definition commands. Reads
-need no write authorization. `rename` and `delete` need `authorizedMutation`
-and are journaled like every other write.
+These commands use the same destination file as the definition commands. Both are
+reads, so neither needs `authorizedMutation`.
 
 - `api list` returns every Plan in the destination workspace, following
   `continuationUri` to the last page. To find a Plan by name, match
   `displayName` exactly and stop when more than one Plan matches.
 - `api get` reads the metadata of the Plan named by `planId`.
-- `api rename` sends the destination's `name` as the new display name and its
-  `description`, when present, as the new description. An empty name or a
-  description longer than 256 characters is refused before any request.
-- `api delete` needs three facts that agree: `planId`, `confirmDeletePlanId`
-  set to the same ID, and `name` set to the Plan's current display name, which
-  is read back first. Any mismatch stops the run before the delete. Afterward
-  the command reads the Plan again and records `verifiedAbsent`: true only for
-  a 404 with `ItemNotFound`, false if the Plan is still returned, and null for
-  any other outcome, including a 404 with another error code. Rerunning with the same `--run` and `--label` replays the
-  journaled delete instead of sending another.
 
 ```sh
 python scripts/plan.py api list --config destination.json --run run --label plans
-python scripts/plan.py api delete --config destination.json --run run --label delete
+python scripts/plan.py api get --config destination.json --run run --label plan
 ```
+
+Renaming and deleting a Plan are not offered here. Route them to the enterprise
+`plan-cli` skill, which owns Plan item lifecycle writes.
 
 ## Preconditions and request content
 
@@ -96,7 +96,7 @@ Error codes named by the operation contracts:
 | `ItemDisplayNameAlreadyInUse` | Create, Update Plan | The name is taken in the workspace. Resolve which Plan is intended; never rename, reuse or overwrite silently. |
 | `WorkspaceItemsLimitExceeded` | Create | The workspace has reached its item limit. |
 | `InvalidItemType` | Create, List Plans | The request named the wrong item type. |
-| `ItemNotFound` | Get, update, delete and definition operations | Re-resolve the workspace and Plan IDs before concluding the Plan is gone. |
+| `ItemNotFound` | Get, update and definition operations | Re-resolve the workspace and Plan IDs before concluding the Plan is gone. |
 
 A failed long-running operation reports its code in the operation's `error`
 object rather than in the response to the original request.
@@ -164,3 +164,6 @@ python scripts/plan.py api update --config destination.json --payload candidate.
   https://learn.microsoft.com/en-us/rest/api/fabric/core/long-running-operations/get-operation-result
 - Supported identities:
   https://learn.microsoft.com/en-us/rest/api/fabric/articles/identity-support
+- Shared token acquisition and CLI auth recipes:
+  [COMMON-CORE](../../../common/COMMON-CORE.md) and
+  [COMMON-CLI](../../../common/COMMON-CLI.md)

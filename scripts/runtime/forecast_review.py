@@ -27,12 +27,6 @@ def from_sheet_assignment(source,source_visual,source_name,label=None,bucket='am
         'measureGuid':mid,'sourceType':'Visual','tableName':source_name,'visualId':str(source_visual),
         'name':label,'order':order,'isFlatHierarchy':False,'isRenamed':True}
 
-def negative_variance_rule(measure_id,label='Variance',rule_name=None):
-    native_id(measure_id)
-    from .matrix_formatting import conditional_rule
-    return conditional_rule(_negative_request(measure_id,label,rule_name),
-        {'measure':{measure_id},'labels':{measure_id:label},'rowDimensionOrder':[]})
-
 def _negative_request(measure_id,label,rule_name=None):
     return {'id':rule_name or 'negative_variance_'+measure_id,'label':label+' below zero',
         'target':measure_id,'test':measure_id,'operator':'<','threshold':0,

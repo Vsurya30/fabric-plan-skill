@@ -89,24 +89,6 @@
         "runtime.transport.plan_operation"
       ]
     },
-    "rename": {
-      "phase": "public-write",
-      "description": "Change the selected Plan's display name or description.",
-      "inputs": "Authorized destination with the Plan ID and the new name or description.",
-      "command": "python scripts/plan.py api rename --config destination.json --run run --label rename",
-      "symbols": [
-        "runtime.transport.plan_operation"
-      ]
-    },
-    "delete": {
-      "phase": "public-write",
-      "description": "Delete the selected Plan after confirming its ID and current name, then check that it is gone.",
-      "inputs": "Authorized destination with the Plan ID, confirmDeletePlanId and the current display name.",
-      "command": "python scripts/plan.py api delete --config destination.json --run run --label delete",
-      "symbols": [
-        "runtime.transport.plan_operation"
-      ]
-    },
     "input": {
       "phase": "local",
       "description": "Construct a typed input.",
@@ -259,7 +241,8 @@
       "inputs": "Physical column metadata, optional kind, key role and editing policy.",
       "command": "python scripts/plan.py construct-native table-column --input column.request.json --out column.json",
       "symbols": [
-        "runtime.table_columns.column_config"
+        "runtime.table_columns.column_config",
+        "runtime.table_columns.apply_lookup"
       ]
     },
     "table-config-repair": {
@@ -504,6 +487,20 @@
         "runtime.chart_filters.audit_chart_filters"
       ]
     },
+    "chart-styling": {
+      "phase": "local",
+      "description": "Give a chart switch-free data-label formatting through the chart store slice the Data Label panel writes, which is keyed by measure field name and is stripped of theme-owned fields on a theme change. Background, global font, AI-schema theme and variance labels require explicit aiSchema: true and the planningAIAssistant switch; without the opt-in the build fails.",
+      "inputs": "Chart style: optional aiSchema boolean; theme, background, font and dataLabels (all, measures keyed by measure label, variance). aiSchema must be true for theme, background, font or variance. See chart-styling.md.",
+      "command": null,
+      "symbols": [
+        "runtime.chart_styling.ai_chart_state",
+        "runtime.chart_styling.apply_chart_style",
+        "runtime.chart_styling.chart_style",
+        "runtime.chart_styling.data_labels",
+        "runtime.chart_styling.merge_styles",
+        "runtime.chart_styling.theme_owned_fields"
+      ]
+    },
     "bind-bridge-outputs": {
       "phase": "local",
       "description": "Prepare scoped post-import consumer and filter/sort bindings while preserving internal Native aliases.",
@@ -519,7 +516,8 @@
       "inputs": "catalog, owner_columns; optional identity_mode portable/native.",
       "command": "python scripts/plan.py bridge-planning-catalog --input request.json --out result.json",
       "symbols": [
-        "runtime.bridge_identity.planning_catalog"
+        "runtime.bridge_identity.planning_catalog",
+        "runtime.bridge.portable"
       ]
     },
     "check-application-defaults": {
@@ -609,7 +607,8 @@
       "symbols": [
         "runtime.navigator_api.state",
         "runtime.navigator_defaults.complete_defaults",
-        "runtime.navigator_defaults.require_complete_defaults"
+        "runtime.navigator_defaults.require_complete_defaults",
+        "runtime.surfaces.bookmark"
       ]
     },
     "number-parameter": {
@@ -666,8 +665,7 @@
         "runtime.storage_context.signature",
         "runtime.storage_context.require_same",
         "runtime.storage_context.query_contract",
-        "runtime.storage_context.require_query",
-        "runtime.storage_context.audit_links"
+        "runtime.storage_context.require_query"
       ]
     },
     "usecase": {
@@ -752,15 +750,6 @@
         "runtime.usecases.prepare",
         "runtime.usecases.recipe_contract",
         "runtime.usecases.prepare"
-      ]
-    },
-    "lineage-reconcile": {
-      "phase": "local",
-      "description": "Reconcile an observed connected-planning column type on its current owner without rewriting names, formulas or queries.",
-      "inputs": "One complete exported definition, read from the same destination that will be updated.",
-      "command": null,
-      "symbols": [
-        "runtime.export_lineage.reconcile"
       ]
     },
     "dimension-hash": {
@@ -869,7 +858,7 @@
     },
     {
       "id": "PLAN-ITEMS",
-      "name": "List, inspect, rename or delete Plans",
+      "name": "List and inspect Plans",
       "guides": [
         {
           "file": "plan-rest-api.md"
@@ -877,23 +866,18 @@
       ],
       "operations": [
         "list",
-        "get",
-        "rename",
-        "delete"
+        "get"
       ],
       "aliases": [
         "list plans",
         "find a Plan by name",
-        "Plan metadata",
-        "rename a Plan",
-        "Plan description",
-        "delete a Plan"
+        "Plan metadata"
       ],
       "businessRequests": [
-        "List, inspect, rename or delete Plans in a workspace"
+        "List and inspect Plans in a workspace"
       ],
-      "prerequisites": "Resolve the workspace and, for one Plan, its ID; writes need an authorized destination.",
-      "limitations": "Delete requires confirmDeletePlanId and the Plan's current display name, and this package cannot undo it.",
+      "prerequisites": "Resolve the workspace and, for one Plan, its ID.",
+      "limitations": "Renaming and deleting a Plan belong to the plan-cli skill; this package ships no route for either write.",
       "coverage": "public-api"
     },
     {
@@ -1837,7 +1821,7 @@
     },
     {
       "id": "APPLICATION-DEFAULTS",
-      "name": "Non-negotiable Arial, Home, Intelligence and Page Navigator baseline",
+      "name": "This skill's Arial, Home, Intelligence and Page Navigator authoring baseline",
       "guides": [
         {
           "file": "application-defaults.md"
@@ -2547,8 +2531,7 @@
         "bind-bridge-outputs",
         "bridge-source",
         "bridge-construct-query",
-        "bridge-consumer",
-        "lineage-reconcile"
+        "bridge-consumer"
       ],
       "aliases": [
         "InfoBridge mapping",
@@ -2700,11 +2683,15 @@
       "guides": [
         {
           "file": "ibcs-charts.md"
+        },
+        {
+          "file": "chart-styling.md"
         }
       ],
       "operations": [
         "intelligence",
-        "chart-filter-audit"
+        "chart-filter-audit",
+        "chart-styling"
       ],
       "aliases": [
         "IBCS",
@@ -2742,6 +2729,12 @@
         "IBCS color codes",
         "scenario notation",
         "chart theme",
+        "chart styling",
+        "data labels",
+        "data label formatting",
+        "value labels",
+        "chart background",
+        "chart font",
         "IBCS matrix",
         "Intelligence Matrix",
         "IBCS table",
@@ -2757,10 +2750,11 @@
         "Give IBCS charts the IBCS scenario colors: solid actual, lighter previous year, outlined plan and hatched forecast.",
         "Show IBCS table templates in an Intelligence Matrix instead of the embedded Planning grid.",
         "Give an IBCS dashboard a message title and footnotes.",
+        "Apply a chart's background color, global font color and data-label formatting to every chart and card of an Intelligence page.",
         "Use the IBCS theme for the whole Plan, including Matrix and Planning visuals."
       ],
-      "prerequisites": "A resolved category dimension and the measures for each required bucket of a recipe; row dimensions and an AC value for a Matrix table; an explicit request before setting the Plan-wide theme.",
-      "limitations": "Writes chart templates and bindings, the IBCS chart theme with its measure and variance colors on recipe and template charts, Matrix tables, message titles, footnotes and, on explicit request, the Plan theme type. Other IBCS chart styling (data labels, title and number settings, ranking, deviation callouts) is not written. Planning grids follow the Plan theme only when the tenant enables it. Threaded comments are not authorable. Rendering is not tested.",
+      "prerequisites": "A resolved category dimension and the measures for each required bucket of a recipe; row dimensions and an AC value for a Matrix table; an explicit request before setting the Plan-wide theme; explicit aiSchema: true and a host with planningAIAssistant enabled before saving background, global font, AI-schema theme or variance labels.",
+      "limitations": "Writes chart templates and bindings and, on a chart spec that asks for it, the IBCS chart theme with its measure and variance colors; charts default to the Plan theme, a chart's data labels into the chart store slice the Data Label panel writes, Matrix tables, message titles, footnotes and, on explicit request, the Plan theme type. Data labels need no feature switch, are keyed by the measure's field name rather than its bucket, and a theme change strips their color, background, size and bold. A chart's background, global font, AI-schema theme and variance labels require explicit aiSchema: true and are saved only as its AI chart schema, applied while the tenant has the Planning AI assistant enabled, so those are saved rather than proven. Missing opt-in fails the build. Other IBCS chart styling (title and number settings, ranking, deviation callouts) is not written. Planning grids follow the Plan theme only when the tenant enables it. Threaded comments are not authorable. Rendering is not tested.",
       "coverage": "local"
     }
   ]

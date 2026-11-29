@@ -148,23 +148,3 @@ def min_max(minimum,maximum):
         if a>b or (a==b and (lo['Static'].get('is_exclusive') or hi['Static'].get('is_exclusive'))):raise ValueError('Empty allowed bound interval')
     return {'MinMax':{'min':lo,'max':hi}}
 
-def verify_saved_rule(payload,saved_rules):
-    """Compare semantic rule fields; resolve persisted ID separately from logical rule_id.
-
-    Accept a current visualState.data_input_rules list or the selected engine's
-    unwrapped rules list. Readback does not prove triggers, scope or allocation results.
-    """
-    if not isinstance(payload,dict) or set(payload)!={'ruleOperation'} or set(payload['ruleOperation'])!={'New'}:
-        raise ValueError('New rule payload required')
-    requested=payload['ruleOperation']['New']
-    if set(requested)!={'rule_id','name','rule_type','rows','columns','measures','is_disabled'}:
-        raise ValueError('New rule fields')
-    expected=new_rule(requested['rule_id'],requested['name'],requested['rule_type'],rows=requested['rows'],
-        columns=requested['columns'],measures=requested['measures'],disabled=requested['is_disabled'])['ruleOperation']['New']
-    found=[r for r in saved_rules if str(r.get('rule_id'))==expected['rule_id']]
-    if len(found)!=1:raise ValueError('Missing or ambiguous logical rule_id in saved rules')
-    saved=found[0]
-    for key,value in expected.items():
-        if saved.get(key)!=value:raise ValueError('Saved rule mismatch: '+key)
-    return {'status':'saved-definition-matched','ruleId':expected['rule_id'],
-        'persistedId':native_id(saved['id']),'execution':'not-tested'}

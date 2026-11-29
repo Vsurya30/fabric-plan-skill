@@ -6,7 +6,7 @@ from runtime.table_columns import column_config
 from runtime.construct import field,planning
 from runtime.identity import Registry
 from runtime.connected_components import contribution,bridge_consumer,embedded_planning
-from runtime.bridge import Query,append_check,append_source,portable
+from runtime.bridge import Query, append_check, portable
 from runtime.definition_audit import audit_definition
 
 def model():
@@ -72,17 +72,6 @@ class TableTests(unittest.TestCase):
         with self.assertRaises(ValueError):column_config(db('Value','varchar'),'decimal')
 
 class BridgeTests(unittest.TestCase):
-    def test_normalizes_before_append(self):
-        a=normalized();b=normalized('Other',False);sig=append_check([a,b])
-        self.assertEqual([x[1] for x in sig['fields']],['Region','Version','Month','Compensation','Revenue'])
-        self.assertTrue(all(x[2]=='DOUBLE' for x in sig['fields'] if x[0]=='measures'))
-        formulas=[s['meta']['value']['formulaQuery'] for s in a['transformationSteps'] if s['meta']['type']==130]
-        self.assertTrue(all(x.startswith('CAST((') and x.endswith(' AS DOUBLE)') for x in formulas))
-        self.assertEqual(a['transformationSteps'][-1]['meta']['type'],50)
-        src,edges=append_source('Consolidated',[a,b])
-        sources=[{'sourceGuid':'source','queries':[a,b]},src]
-        # Each source must own its actual query IDs; generated IDs are distinct.
-        self.assertEqual(len(portable(sources,edges)['sources']),2)
     def test_year_scenario_type_drift_rejected(self):
         with self.assertRaises(ValueError):Query('Q','s',catalog()).load_planning().pivot(['Region'],['Year'],{'Pay':'sum'})
         for mutation in ('version','type','order'):

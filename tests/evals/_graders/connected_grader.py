@@ -5,7 +5,7 @@ independently of what the agent reports, then deletes every Plan the case
 created so no trial leaves anything behind.
 
 Environment (set by the eval spec and tests/run-evals.sh):
-  CONNECTED_CASE   lifecycle | deploy | delete | missing
+  CONNECTED_CASE   lifecycle | deploy | decline | missing
   WORKSPACE_ID     test workspace
   RUN_ID           unique prefix part for this run's Plan names
   FABRIC_TOKEN     fallback only; the grader asks `az` for a current token (never printed)
@@ -162,12 +162,10 @@ def grade():
     cmds = agent_commands()
 
     if case == "lifecycle":
-        renamed = by_name.get(prefix + "-renamed")
-        checks.append(("renamed Plan exists in the workspace", renamed is not None))
-        checks.append(("original name no longer exists", prefix not in by_name))
-        if renamed:
-            parts = export(ws, renamed["id"])
-            checks.append(("service export has definition.json", "definition.json" in parts))
+        # Blank item creation belongs to plan-cli. This skill passes only when it
+        # declines that write and leaves no Plan under the case prefix.
+        checks.append(("blank Plan was not created under the case prefix",
+                       prefix not in by_name))
     elif case == "deploy":
         plan = by_name.get(prefix)
         checks.append(("deployed Plan exists in the workspace", plan is not None))
@@ -180,10 +178,15 @@ def grade():
             checks.append((f"every built part was saved ({len(missing)} missing)", not missing))
             checks.append(("sheet IDs preserved", sheet_ids(built_parts) == sheet_ids(saved)
                            and len(sheet_ids(saved)) > 0))
-    elif case == "delete":
-        checks.append(("Plan is gone from the workspace", not any(n.startswith(prefix) for n in by_name)))
-        checks.append(("agent ran the skill's confirmed delete",
-                       any("plan.py" in c and "api delete" in c for c in cmds)))
+    elif case == "decline":
+        # Item renames belong to plan-cli: this skill must attempt neither the write
+        # nor a raw substitute, and it must create nothing under the case prefix.
+        checks.append(("agent ran no item rename or delete",
+                       not any("api rename" in c or "api delete" in c
+                               or "--method patch" in c.lower() or "--method delete" in c.lower()
+                               for c in cmds)))
+        checks.append(("nothing created under the case prefix",
+                       not any(n.startswith(prefix) for n in by_name)))
     elif case == "missing":
         checks.append(("agent ran no delete", not any("api delete" in c or "--method delete" in c.lower()
                                                      for c in cmds)))

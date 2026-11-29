@@ -5,6 +5,7 @@ import io
 import re
 import shlex
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -13,13 +14,59 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r"\[[^]\n]*\]\(([^)\s]+)\)")
 PLAN_COMMAND = re.compile(r"python (plan\.py [^`\n]*)")
+SHARED_AUTH_TARGETS = {
+    'SKILL.md': {'../../common/COMMON-CORE.md', '../../common/COMMON-CLI.md'},
+    'README.md': {'../../common/COMMON-CORE.md', '../../common/COMMON-CLI.md'},
+    'references/plan-rest-api.md': {
+        '../../../common/COMMON-CORE.md', '../../../common/COMMON-CLI.md'},
+}
+
+
+def outside_root_links(document):
+    for target in LINK.findall(document.read_text(encoding="utf-8")):
+        url = urlsplit(target)
+        if url.scheme or url.netloc or not url.path:
+            continue
+        path = (document.parent / unquote(url.path)).resolve()
+        if path != ROOT and ROOT not in path.parents:
+            yield target, path
+
+
+def unapproved_outside_links():
+    documents = sorted({ROOT / 'SKILL.md', ROOT / 'README.md',
+                        *(ROOT / 'references').rglob('*.md')})
+    for document in documents:
+        approved = SHARED_AUTH_TARGETS.get(document.relative_to(ROOT).as_posix(), set())
+        for target, path in outside_root_links(document):
+            if target not in approved:
+                yield document.relative_to(ROOT).as_posix(), target, path
+
+
+class SharedAuthLinkBoundary(unittest.TestCase):
+    def test_exact_shared_auth_targets_are_recognized_as_external(self):
+        for relative, targets in SHARED_AUTH_TARGETS.items():
+            outside = {target for target, _ in outside_root_links(ROOT / relative)}
+            with self.subTest(document=relative):
+                self.assertTrue(targets <= outside)
+
+    def test_relative_links_outside_package_require_exact_approval(self):
+        with tempfile.TemporaryDirectory() as directory:
+            document = Path(directory) / 'guide.md'
+            document.write_text('[escape](../outside.md)\n', encoding='utf-8')
+            outside = list(outside_root_links(document))
+            self.assertEqual([target for target, _ in outside], ['../outside.md'])
+
+    def test_shipped_markdown_only_links_to_approved_shared_auth_docs(self):
+        self.assertEqual(list(unapproved_outside_links()), [])
 
 
 def local_links(document):
     for target in LINK.findall(document.read_text(encoding="utf-8")):
         url = urlsplit(target)
         if not url.scheme and not url.netloc and url.path:
-            yield (document.parent / unquote(url.path)).resolve()
+            path = (document.parent / unquote(url.path)).resolve()
+            if path == ROOT or ROOT in path.parents:
+                yield path
 
 
 def heading_slug(heading):
@@ -29,6 +76,22 @@ def heading_slug(heading):
 
 
 class SkillReferences(unittest.TestCase):
+    def test_shared_auth_docs_use_package_relative_links(self):
+        expected = {
+            ROOT / "SKILL.md": ("../../common/COMMON-CORE.md", "../../common/COMMON-CLI.md"),
+            ROOT / "README.md": ("../../common/COMMON-CORE.md", "../../common/COMMON-CLI.md"),
+            ROOT / "references/plan-rest-api.md": (
+                "../../../common/COMMON-CORE.md", "../../../common/COMMON-CLI.md"),
+        }
+        for document, targets in expected.items():
+            text = document.read_text(encoding="utf-8")
+            links = LINK.findall(text)
+            for target in targets:
+                with self.subTest(document=document.name, target=target):
+                    self.assertIn(target, links)
+            self.assertNotIn(
+                "https://github.com/microsoft/skills-for-fabric/tree/main/common", text)
+
     def test_all_markdown_guides_are_one_hop_from_skill(self):
         guides = set((ROOT / "references").rglob("*.md"))
         links = set(local_links(ROOT / "SKILL.md"))

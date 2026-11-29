@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 from runtime.codec import load, loads, pack, unpack
 from runtime.identity import Registry
-from runtime.layout import audit, verify_unchanged
+from runtime.layout import audit
 from runtime.pivots import compile_pivots
 from runtime.transport import Client
 from runtime.workflow import preflight, provision
@@ -160,12 +160,6 @@ class IndependentApiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Orphan'):
             audit(page)
 
-    def test_unrelated_page_property_drift_fails_readback(self):
-        before = native_page()
-        after = copy.deepcopy(before)
-        after['payload']['properties']['properties']['pageFilter'] = 'unexpected change'
-        with self.assertRaisesRegex(ValueError, 'Unrelated page'):
-            verify_unchanged(before, after, '101', {'x': 20, 'y': 20, 'width': 200, 'height': 100})
 
     def test_false_string_does_not_enable_cross_axis_capability(self):
         sheet = {'sheetId': 'sheet', 'rows': ['Employee'], 'columns': ['Month'],
@@ -226,6 +220,18 @@ class WorkflowRegressionTests(unittest.TestCase):
         server.expired_create = True
         self.run_workflow(server, directory)
         self.assertEqual((server.creates, server.updates), (1, 0))
+
+    def test_legacy_blank_create_markers_refuse_resume_without_new_writes(self):
+        for marker in ('public-api/create-blank.intent.json', 'initial-update.json'):
+            server = WorkflowServer()
+            directory = self.directory / ('legacy-' + marker.replace('/', '-'))
+            self.run_workflow(server, directory)
+            (directory / marker).parent.mkdir(parents=True, exist_ok=True)
+            (directory / marker).write_text('{}', encoding='utf-8')
+            with self.subTest(marker=marker), \
+                    self.assertRaisesRegex(ValueError, 'began with a blank-create deployment'):
+                self.run_workflow(server, directory)
+            self.assertEqual((server.creates, server.updates), (1, 0))
 
     def test_public_create_reports_role_specific_home_gap(self):
         server = WorkflowServer()

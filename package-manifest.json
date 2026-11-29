@@ -49,7 +49,6 @@
     "assets/examples/planning-integrity.properties.json": "manual-example",
     "assets/examples/planning-presentation.request.json": "manual-example",
     "assets/fixtures/navigator-spec-*.json": "offline-test",
-    "assets/fixtures/negative-variance-rule.json": "offline-test",
     "scripts/tools/audit_report_definitions.py": "maintenance-tool"
   },
   "limits": {

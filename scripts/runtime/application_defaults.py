@@ -36,19 +36,6 @@ def require_business_navigation(raw):
             raise ValueError('Business PowerTable must be visible: '+sheet['displayName'])
     return owners
 
-def public_home_layout(layout,planning_map):
-    """Exclude resolved owner pages from Home cards without copying runtime IDs."""
-    out=copy.deepcopy(layout);ids=[]
-    for owner in planning_map.values():
-        eid=owner.get('entityId')
-        if not isinstance(eid,str) or not eid.isdecimal():
-            raise ValueError('Resolved native Planning owner entity ID required for Home navigation')
-        ids.append(eid)
-    for item in out.get('items',[]):
-        if item.get('type')!='preview-cards':continue
-        cards=item['instanceState']['previewCards']
-        cards['unSelectedEntityIds']=list(dict.fromkeys(cards.get('unSelectedEntityIds',[])+ids))
-    return out
 
 
 

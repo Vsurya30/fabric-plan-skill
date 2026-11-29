@@ -21,7 +21,7 @@ def retry_seconds(headers,default=2):
         try: return max(0,(email.utils.parsedate_to_datetime(s)-datetime.datetime.now(datetime.timezone.utc)).total_seconds())
         except (ValueError,TypeError): return default
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self,*args,**kwargs): return None
+    def redirect_request(self,*args,**kwargs): return None  # pragma: no cover  only reached by a live redirect, which the connected eval tier drives
 # The only public Fabric REST routes this client calls, shared with tools/http.cjs.
 PUBLIC_ROUTE=re.compile(json.loads((Path(__file__).with_name('public_routes.json')).read_text(encoding='utf-8'))['pattern'])
 
@@ -60,7 +60,7 @@ class Client:
             except Exception: c={}
             if c.get('exp',float('inf'))<=time.time()+5: raise ValueError('AUTH_EXPIRED: renew environment credential and resume')
         return t
-    def _http(self,method,url,headers,body):
+    def _http(self,method,url,headers,body):  # pragma: no cover  real HTTPS, so unit tests inject an adapter and the connected eval tier drives this
         node=os.environ.get('FABRIC_PLAN_HTTP_NODE')
         if node:
             # Optional managed-Windows transport. Credentials travel over stdin, not argv/files.
@@ -108,7 +108,7 @@ class Client:
             if not isinstance(accept,str) or '\r' in accept or '\n' in accept:raise ValueError('Invalid Accept header')
             headers['Accept']=accept
         if ip: save(ip,{'request':intent,'submittedAt':now(),'state':'submitted'})
-        for attempt in range(4):
+        for attempt in range(4):  # pragma: no branch - every attempt returns, retries, or raises
             try: r=self.adapter(method,url,headers,raw)
             except Exception:
                 if not mutable and attempt<3: self.sleep(2*(attempt+1)); continue
@@ -193,41 +193,15 @@ class Client:
             route=r.get('continuationUri')
             if not route and r.get('continuationToken'): raise ValueError('Continuation token requires endpoint-specific parameter adapter')
         return values
-def plan_operation(client,workspace,kind,plan_id=None,definition=None,name=None,label='plan',baseline_hash=None,description=None,confirm_plan_id=None):
+def plan_operation(client,workspace,kind,plan_id=None,definition=None,name=None,label='plan',baseline_hash=None):
     base='/workspaces/'+urllib.parse.quote(workspace,safe='')+'/plans'
     if kind=='list': return {'status':200,'body':{'value':client.paged(base)}}
-    if kind in ('get','rename','delete'):
+    if kind=='get':
         if not plan_id: raise ValueError('planId required')
-        route=base+'/'+urllib.parse.quote(plan_id,safe='')
-        if kind=='get': return client.request('GET',route)
-        if kind=='rename':
-            body={}
-            if name is not None:
-                if not isinstance(name,str) or not name.strip(): raise ValueError('New display name must be a nonempty string')
-                body['displayName']=name
-            if description is not None:
-                if not isinstance(description,str) or len(description)>256: raise ValueError('Description must be a string of at most 256 characters')
-                body['description']=description
-            if not body: raise ValueError('Rename needs a new display name or description')
-            return client.request('PATCH',route,body,label=label)
-        # Deletion cannot be undone here: require the ID twice and the live display name.
-        if confirm_plan_id!=plan_id: raise ValueError('Delete requires confirmDeletePlanId equal to planId')
-        if not isinstance(name,str) or not name: raise ValueError("Delete requires the Plan's current display name")
-        # A resumed label replays its journal; the Plan may already be gone.
-        if not (client.journal/(label+'.intent.json')).exists():
-            current=client.request('GET',route).get('body') or {}
-            if current.get('displayName')!=name: raise ValueError('Plan display name differs from the confirmed name; refusing to delete')
-        deleted=client.request('DELETE',route,label=label)
-        # Only ItemNotFound proves absence; any other failure leaves the check unknown.
-        try: client.request('GET',route); absent=False
-        except (HttpError,RuntimeError) as error:
-            body=getattr(error,'body',None)
-            absent=True if getattr(error,'status',None)==404 and isinstance(body,dict) and body.get('errorCode')=='ItemNotFound' else None
-        return {**deleted,'verifiedAbsent':absent}
-    if kind in ('create','create-blank'):
-        if not name or (kind=='create' and not definition): raise ValueError('Name and full definition required')
-        body={'displayName':name}; route=base
-        if kind=='create': body['definition']=definition.get('definition',definition)
+        return client.request('GET',base+'/'+urllib.parse.quote(plan_id,safe=''))
+    if kind=='create':
+        if not name or not definition: raise ValueError('Name and full definition required')
+        body={'displayName':name,'definition':definition.get('definition',definition)}; route=base
     elif kind in ('export','update'):
         if not plan_id: raise ValueError('planId required')
         if kind=='update':
