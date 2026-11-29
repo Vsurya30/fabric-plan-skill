@@ -92,6 +92,8 @@ def provision(config,model,spec,run):
     require_authored_flow(authored,spec)
     client=Client(config['apiBase'],config['tokenEnvironment'],config.get('allowedHosts'),run/'public-api')
     receipt=run/'created-plan.json'
+    # Run folders from the removed blank-create flow carry no created-plan.json receipt;
+    # resuming one here would create a second Plan, so refuse instead.
     if (run/'public-api/create-blank.intent.json').exists() or (run/'initial-update.json').exists():
         raise ValueError('This run began with a blank-create deployment. Resume it with its original package.')
     if receipt.exists():
