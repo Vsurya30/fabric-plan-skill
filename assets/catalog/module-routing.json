@@ -489,13 +489,11 @@
     },
     "chart-styling": {
       "phase": "local",
-      "description": "Give a chart switch-free data-label formatting through the chart store slice the Data Label panel writes, which is keyed by measure field name and is stripped of theme-owned fields on a theme change. Background, global font, AI-schema theme and variance labels require explicit aiSchema: true and the planningAIAssistant switch; without the opt-in the build fails.",
-      "inputs": "Chart style: optional aiSchema boolean; theme, background, font and dataLabels (all, measures keyed by measure label, variance). aiSchema must be true for theme, background, font or variance. See chart-styling.md.",
+      "description": "Give a chart switch-free data-label formatting through the chart store slice the Data Label panel writes, which is keyed by measure field name and is stripped of theme-owned fields on a theme change.",
+      "inputs": "Chart style: dataLabels (all, measures keyed by measure label). See chart-styling.md.",
       "command": null,
       "symbols": [
-        "runtime.chart_styling.ai_chart_state",
         "runtime.chart_styling.apply_chart_style",
-        "runtime.chart_styling.chart_style",
         "runtime.chart_styling.data_labels",
         "runtime.chart_styling.merge_styles",
         "runtime.chart_styling.theme_owned_fields"
@@ -792,24 +790,6 @@
         "runtime.maintenance_shells.blank_powertable",
         "runtime.maintenance_shells.add_deferred_powertables"
       ]
-    },
-    "rename": {
-      "phase": "public-write",
-      "description": "Change the selected Plan's display name or description.",
-      "inputs": "Authorized destination with the Plan ID and the new name or description.",
-      "command": "python scripts/plan.py api rename --config destination.json --run run --label rename",
-      "symbols": [
-        "runtime.transport.plan_operation"
-      ]
-    },
-    "delete": {
-      "phase": "public-write",
-      "description": "Delete the selected Plan after confirming its ID and current name, then check that it is gone.",
-      "inputs": "Authorized destination with the Plan ID, confirmDeletePlanId and the current display name.",
-      "command": "python scripts/plan.py api delete --config destination.json --run run --label delete",
-      "symbols": [
-        "runtime.transport.plan_operation"
-      ]
     }
   },
   "modules": [
@@ -876,7 +856,7 @@
     },
     {
       "id": "PLAN-ITEMS",
-      "name": "List, inspect, rename or delete Plans",
+      "name": "List and inspect Plans",
       "guides": [
         {
           "file": "plan-rest-api.md"
@@ -884,23 +864,18 @@
       ],
       "operations": [
         "list",
-        "get",
-        "rename",
-        "delete"
+        "get"
       ],
       "aliases": [
         "list plans",
         "find a Plan by name",
-        "Plan metadata",
-        "rename a Plan",
-        "Plan description",
-        "delete a Plan"
+        "Plan metadata"
       ],
       "businessRequests": [
-        "List, inspect, rename or delete Plans in a workspace"
+        "List or inspect Plans in a workspace"
       ],
       "prerequisites": "Resolve the workspace and, for one Plan, its ID.",
-      "limitations": "Rename and delete need authorizedMutation; delete also needs confirmDeletePlanId equal to planId and the Plan's current name.",
+      "limitations": "Creating an empty Plan, renaming a Plan and deleting a Plan belong to plan-cli.",
       "coverage": "public-api"
     },
     {
@@ -2776,8 +2751,8 @@
         "Apply a chart's background color, global font color and data-label formatting to every chart and card of an Intelligence page.",
         "Use the IBCS theme for the whole Plan, including Matrix and Planning visuals."
       ],
-      "prerequisites": "A resolved category dimension and the measures for each required bucket of a recipe; row dimensions and an AC value for a Matrix table; an explicit request before setting the Plan-wide theme; explicit aiSchema: true and a host with planningAIAssistant enabled before saving background, global font, AI-schema theme or variance labels.",
-      "limitations": "Writes chart templates and bindings and, on a chart spec that asks for it, the IBCS chart theme with its measure and variance colors; charts default to the Plan theme, a chart's data labels into the chart store slice the Data Label panel writes, Matrix tables, message titles, footnotes and, on explicit request, the Plan theme type. Data labels need no feature switch, are keyed by the measure's field name rather than its bucket, and a theme change strips their color, background, size and bold. A chart's background, global font, AI-schema theme and variance labels require explicit aiSchema: true and are saved only as its AI chart schema, applied while the tenant has the Planning AI assistant enabled, so those are saved rather than proven. Missing opt-in fails the build. Other IBCS chart styling (title and number settings, ranking, deviation callouts) is not written. Planning grids follow the Plan theme only when the tenant enables it. Threaded comments are not authorable. Rendering is not tested.",
+      "prerequisites": "A resolved category dimension and the measures for each required bucket of a recipe; row dimensions and an AC value for a Matrix table; an explicit request before setting the Plan-wide theme.",
+      "limitations": "Writes chart templates and bindings and, on a chart spec that asks for it, the IBCS chart theme with its measure and variance colors; charts default to the Plan theme, a chart's data labels into the chart store slice the Data Label panel writes, Matrix tables, message titles, footnotes and, on explicit request, the Plan theme type. Data labels need no feature switch, are keyed by the measure's field name rather than its bucket, and a theme change strips their color, background, size and bold. A chart's background, global font and variance labels are not written. Other IBCS chart styling (title and number settings, ranking, deviation callouts) is not written. Planning grids follow the Plan theme only when the tenant enables it. Threaded comments are not authorable. Rendering is not tested.",
       "coverage": "local"
     }
   ]

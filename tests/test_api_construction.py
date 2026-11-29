@@ -29,13 +29,12 @@ class PivotTests(unittest.TestCase):
         with self.assertRaises(ValueError): compile_pivots([{'name':'X'}],self.s,Registry())
 
 class NewNativeTests(unittest.TestCase):
-    def test_blank_create_has_no_definition(self):
-        class Fake:
-            def request(self,m,r,b,**k): self.body=b;return {'status':201,'body':{'id':'new'}}
-            def finish(self,r,l): return r
-        c=Fake();plan_operation(c,'workspace','create-blank',name='New',label='new');self.assertEqual(c.body,{'displayName':'New'})
-    def test_blank_create_needs_a_name(self):
-        with self.assertRaisesRegex(ValueError,'Name'): plan_operation(object(),'workspace','create-blank',label='new')
+    def test_blank_create_rename_and_delete_belong_to_plan_cli(self):
+        for kind in ('create-blank','rename','delete'):
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError,'Unknown Plan operation'):
+                plan_operation(object(),'workspace',kind,plan_id='p',name='New',label='x')
+    def test_create_needs_a_name_and_definition(self):
+        with self.assertRaisesRegex(ValueError,'Name'): plan_operation(object(),'workspace','create',label='new')
     def test_unknown_operation_is_refused(self):
         with self.assertRaisesRegex(ValueError,'Unknown Plan operation'): plan_operation(object(),'workspace','patch-everything',label='x')
 

@@ -67,12 +67,15 @@ def heading_slug(heading):
 
 class SkillReferences(unittest.TestCase):
     def test_token_guidance_is_self_contained(self):
-        """The skill explains token acquisition itself; it points at no other skill's docs."""
+        """The skill explains token acquisition itself; it points at no other skill's docs.
+
+        plan-cli may be named only as the owner of blank create and delete, never as a source of docs.
+        """
         for document in (ROOT / "SKILL.md", ROOT / "README.md", ROOT / "references/plan-rest-api.md"):
             text = document.read_text(encoding="utf-8")
             with self.subTest(document=document.name):
                 self.assertIn("az account get-access-token --resource https://api.fabric.microsoft.com", text)
-                self.assertNotRegex(text, r"COMMON-(?:CORE|CLI)|\bcommon/|plan-cli|sqldb-cli|skills-for-fabric")
+                self.assertNotRegex(text, r"COMMON-(?:CORE|CLI)|\bcommon/|plan-cli/|sqldb-cli|skills-for-fabric")
 
     def test_all_markdown_guides_are_one_hop_from_skill(self):
         guides = set((ROOT / "references").rglob("*.md"))

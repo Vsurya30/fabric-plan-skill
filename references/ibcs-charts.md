@@ -9,14 +9,14 @@ Use this guide when a dashboard needs IBCS content:
 
 The builder writes chart templates, field bindings, the Matrix, story text and, on explicit request, the IBCS chart theme with its colors or the Plan theme. See [IBCS chart theme and colors](#ibcs-chart-theme-and-colors). The rest of each chart's IBCS styling is a separate concern; see [The IBCS look](#the-ibcs-look).
 
-**Attribution and licence gate.** IBCS is the International Business Communication Standards. The
+**Attribution and certification.** IBCS is the International Business Communication Standards. The
 IBCS Association's terms state that the IBCS® Standards are published under the Creative Commons
 Attribution Share-Alike 4.0 licence. This guide summarizes concepts in its own words and names their
 sections only as pointers; it reproduces no IBCS document and no other ibcs.com material. The colors
 and patterns below come from the product's own IBCS chart theme. IBCS® is a registered trademark of
-the IBCS Institute, which oversees its use. Whether these summaries are adaptations under that licence
-is not settled here: external contribution requires Lumel counsel's written decision as described in
-the README's License section.
+the IBCS Institute, which oversees its use. Microsoft Fabric Planning is IBCS-certified for Charts+Tables
+(May 2026); the recipe charts here are that product's certified C01–C13 templates. See the README's
+IBCS section.
 
 ## Contents
 
@@ -55,7 +55,7 @@ Add the chart to a dashboard's `charts` list. A chart that names `recipe` or `ch
 - Fields come from the current model or a registered query output. Never derive them from labels or from example names.
 - `recipe` alone selects the recipe's default template. Give `chartType` as well only to pick one of the recipe's alternatives (C08 mixed uses AREA). `chartType` without `recipe` builds that template with its own rules.
 - `theme` selects the chart's own theme: `ibcs` or `plan`. Charts default to `plan`, which follows the Plan theme and its palette. Give `"theme": "ibcs"` for a chart that must keep IBCS scenario notation, whether it names a `recipe` or only a `chartType`.
-- `style` gives the chart's own data-label formatting and, with explicit `"aiSchema": true`, its background, global font, AI-schema theme and variance labels; the Chart styling guide holds its channels and keys.
+- `style` gives the chart's own data-label formatting; the Chart styling guide holds its keys.
 - Unknown options are refused, including every styling key other than `theme` and `style`.
 
 ## Recipe catalog
@@ -202,7 +202,7 @@ A readback of the definition proves only that the value was saved. It does not p
 
 Each recipe pairs its template with styling: the IBCS theme, data labels, measure fill patterns, ranking, deviation callouts and number format. Where a chart opts into the IBCS theme, the builder writes the theme selection, the measure fills and patterns and the variance colors. **It does not write the rest**, except what a chart style carries.
 
-- **Other theme-owned settings.** Picking a theme also recomputes settings outside the chart's appearance: title mode, comparison notation, data label defaults, number scaling and more. `apply_chart_theme` does not reproduce that cascade, so a built chart has IBCS colors and scenario fills with default labels, title and scaling. `"style": {"aiSchema": true, "theme": ...}` runs the real cascade, within the limits below, and needs a host with `planningAIAssistant` enabled to render it.
+- **Other theme-owned settings.** Picking a theme also recomputes settings outside the chart's appearance: title mode, comparison notation, data label defaults, number scaling and more. `apply_chart_theme` does not reproduce that cascade, so a built chart has IBCS colors and scenario fills with default labels, title and scaling.
 - **Settings with no authoring route.** Top-N ranking, deviation callouts, number format, forecast population, axis breaks, reference bands, bubble sizes, explicit group colors, series labels, and line and sorting options have no saved-definition route in the current product.
 
 ## Check and report

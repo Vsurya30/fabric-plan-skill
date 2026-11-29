@@ -10,9 +10,7 @@ derives its template state on first render.
 A chart follows the Plan theme unless its spec says `"theme": "ibcs"`, which saves
 the chart's own IBCS theme with that theme's measure and variance colors so it keeps
 IBCS scenario notation under any Plan theme. A "style" on the chart spec writes its
-switch-free data labels separately through runtime.chart_styling. Its background,
-global font, AI-schema theme and variance labels need explicit "aiSchema": true and a
-host with planningAIAssistant enabled. The rest of the IBCS look (ranking, deviation
+switch-free data labels separately through runtime.chart_styling. The rest of the IBCS look (ranking, deviation
 callouts, number format) is not written here; see references/ibcs-charts.md.
 """
 import copy
@@ -273,7 +271,7 @@ def recipe_chart(model, spec, registry, *, query_fields=()):
     inferred from labels.
     A chart follows the Plan theme by default; "theme": "ibcs" saves the IBCS
     chart theme, whether the spec names a recipe or only a "chartType". "style" is the chart's
-    background, font and data-label formatting; see runtime.chart_styling.
+    data-label formatting; see runtime.chart_styling.
     """
     from .chart_filters import ensure_chart_filters
     from .construct import field
@@ -337,7 +335,7 @@ def recipe_chart(model, spec, registry, *, query_fields=()):
 
 def describe(properties):
     """Summarize a chart's template, bucket bindings and theme for a design brief or readback."""
-    from .chart_styling import chart_style, data_labels, theme_owned_fields
+    from .chart_styling import data_labels, theme_owned_fields
     vs = properties.get('visualState', {})
     chart_type = properties.get('chartType', vs.get('chartType'))
     buckets = {}
@@ -346,7 +344,7 @@ def describe(properties):
     codes = [code for code, (_, types, _) in RECIPES.items() if chart_type in types]
     return {'chartType': chart_type, 'recipes': codes, 'buckets': copy.deepcopy(buckets),
             'selectorsAgree': properties.get('chartType') == vs.get('chartType'),
-            'theme': chart_theme(properties), 'style': chart_style(properties),
-            # Read back apart: the labels need no feature switch, but a theme change strips the
-            # fields named in labelThemeFields. The schema needs the switch.
+            'theme': chart_theme(properties),
+            # The labels need no feature switch, but a theme change strips the fields named in
+            # labelThemeFields.
             'dataLabels': data_labels(properties), 'labelThemeFields': theme_owned_fields(properties)}
