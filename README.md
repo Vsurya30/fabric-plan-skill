@@ -33,7 +33,7 @@ folder or `_build/`.
 
 | Area | Coverage |
 |---|---|
-| Plan definition | Discover workspaces and models, export, create with a complete definition, update and read back a Plan definition, and validate a local candidate. Empty-item creation, rename and delete belong to the enterprise `plan-cli` skill (see [Safety](#safety)) |
+| Plan definition | Discover workspaces and models, export, create with a complete definition, update and read back a Plan definition, and validate a local candidate. Create an empty Plan item, rename it and delete it with confirmation (see [Safety](#safety)) |
 | Planning sheets | Input measures (number, text, checkbox, person, select, date), formulas and formula equality, forecasts and time intelligence, roll-forward balances, totals, measure hierarchies, anchors for business-grain assumptions, measure-weighted allocation rules, numeric input constraints |
 | Intelligence dashboards | Page Navigators, integrated variance charts, chart visual filters, Matrix formatting, conditional formatting, typography and layout defaults, embedded Planning and PowerTable visuals |
 | Home | Home content and business navigation within the public Plan definition |
@@ -68,10 +68,10 @@ part of the baseline fails `check-application-defaults` rather than passing with
 - A Fabric workspace on a capacity that supports Plan, a Power BI semantic model,
   and permission to create or edit Plan items.
 - For live operations, an access token in the `FABRIC_TOKEN` environment variable, issued for
-  `https://api.fabric.microsoft.com` (for example from `az account get-access-token --resource
-  https://api.fabric.microsoft.com`). Token acquisition is owned by the shared Fabric skills
-  docs: [COMMON-CORE](../../common/COMMON-CORE.md) section "Authentication & Token Acquisition"
-  and [COMMON-CLI](../../common/COMMON-CLI.md) section "Authentication Recipes".
+  `https://api.fabric.microsoft.com`, for example after `az login`:
+  `export FABRIC_TOKEN="$(az account get-access-token --resource https://api.fabric.microsoft.com --query accessToken -o tsv)"`.
+  Service principals and token expiry are covered in
+  [Fabric Plan REST operations](references/plan-rest-api.md#getting-a-token).
   Local and offline commands need no token. Never write tokens into files.
 
 ## Install
@@ -92,9 +92,6 @@ skill name as the folder name:
 ```text
 git clone <repository-url> ~/.claude/skills/fabric-plan-skill
 ```
-
-When this skill is available from the shared Fabric skills repository, install
-it from there instead so you receive the enterprise-reviewed copy.
 
 Start a new agent session, then ask, for example:
 
@@ -170,9 +167,9 @@ shared workspace: [the evals guide in tests/evals/](tests/evals/).
   with their reason and the public part that remains in
   [`assets/catalog/api-contract-gaps.json`](assets/catalog/api-contract-gaps.json); report them as
   unavailable rather than routing around them.
-- Creating an empty Plan item, renaming a Plan and deleting a Plan are owned by the enterprise
-  `plan-cli` skill. This package offers `python scripts/plan.py api create` only with a complete
-  definition, under the same authorization and confirmation rules.
+- Creating an empty Plan item, renaming a Plan and deleting a Plan need `authorizedMutation` in the
+  destination file. Delete also needs `confirmDeletePlanId` equal to `planId` and the Plan's
+  current display name, which is read back before anything is deleted.
 - Public Fabric requests include
   `x-ms-fabric-skill: fabric-plan-skill` for skill-level telemetry.
 - Credentials come only from environment variables; none are stored.

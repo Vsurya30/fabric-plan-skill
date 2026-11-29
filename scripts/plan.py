@@ -86,7 +86,7 @@ def build_parser():
         ('bind-bridge-outputs','Rebind InfoBridge query outputs to current Planning identities; local candidate')):
         bm=sp.add_parser(command,help=bm_help)
         bm.add_argument('--input',required=True);bm.add_argument('--out',required=True)
-    api=sp.add_parser('api',help='Call one public Fabric Plan route; export/list/get read, create/update write'); api.add_argument('action',choices=['export','create','update','list','get']); api.add_argument('--config',required=True); api.add_argument('--payload'); api.add_argument('--run',required=True); api.add_argument('--label',required=True)
+    api=sp.add_parser('api',help='Call one public Fabric Plan route; export/list/get read, create/create-blank/update/rename/delete write'); api.add_argument('action',choices=['export','create','create-blank','update','list','get','rename','delete']); api.add_argument('--config',required=True); api.add_argument('--payload'); api.add_argument('--run',required=True); api.add_argument('--label',required=True)
     w=sp.add_parser('provision',help='Create or resume a Plan from config, model and spec; writes only to the named destination'); w.add_argument('--config',required=True); w.add_argument('--model',required=True); w.add_argument('--spec',required=True); w.add_argument('--run',required=True)
     ms=sp.add_parser('prepare-maintenance',help='Add deferred PowerTable sheets to a baseline; publish and bind the catalog separately');ms.add_argument('--baseline',required=True);ms.add_argument('--requests',required=True);ms.add_argument('--out',required=True)
     ps=sp.add_parser('prepare-scope',help='Map a spec onto supported features with retained scope and per-feature coverage');ps.add_argument('--spec',required=True);ps.add_argument('--model');ps.add_argument('--out',required=True)
@@ -324,7 +324,8 @@ def main():
             if c.get('authorizedMutation') is not True: raise ValueError('Set authorizedMutation only from current user-authorized scope')
             if args.action=='update' and not c.get('baselineSha256'): raise ValueError('Update requires expected fresh baseline envelope hash')
         client=Client(c['apiBase'],c['tokenEnvironment'],c.get('allowedHosts'),Path(args.run)/'api')
-        result=plan_operation(client,c['workspaceId'],args.action,c.get('planId'),payload,c.get('name'),label=args.label,baseline_hash=c.get('baselineSha256'))
+        result=plan_operation(client,c['workspaceId'],args.action,c.get('planId'),payload,c.get('name'),label=args.label,baseline_hash=c.get('baselineSha256'),
+                            description=c.get('description'),confirm_plan_id=c.get('confirmDeletePlanId'))
         if args.action=='export':
             result['baselineSha256']=definition_hash(result['body'])
         save(Path(args.run)/'result.json',result); print('Saved API result; inspect status; runtime behavior is not verified.')

@@ -1,7 +1,5 @@
 # Skill manifest for this package. Keep `name`, `version` and `description` in step
-# with the SKILL.md front matter. When this skill is contributed, the enterprise
-# /contribute-fabric-skill flow writes the contributed copy of this file; this one
-# serves the Lumel repository.
+# with the SKILL.md front matter.
 #
 #     apm install lumeltech/fabric-plan-skill --skill fabric-plan-skill
 #

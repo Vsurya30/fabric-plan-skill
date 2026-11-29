@@ -28,21 +28,6 @@ class EnterpriseMetadataTests(unittest.TestCase):
     def test_apm_manifest_is_lf_only(self):
         self.assertNotIn(b"\r\n", (ROOT / "apm.yml").read_bytes())
 
-    def test_skill_ownership_uses_planning_team(self):
-        ownership = (ROOT / ".github/skill-ownership.yml").read_text(encoding="utf-8")
-        self.assertEqual(
-            ownership,
-            "schemaVersion: 3\n"
-            "teams:\n"
-            "  planning:\n"
-            "    displayName: Microsoft Fabric Planning\n"
-            "    scope: Fabric Plan definition authoring, validation and repair, definition inspection and read-only Plan listing. A Plan is created or updated here only as part of definition authoring. Plan item rename and delete belong to the plan-cli skill and are not claimed here.\n"
-            "skills:\n"
-            "  fabric-plan-skill:\n"
-            "    owningTeam: planning\n"
-            "    area: item\n",
-        )
-
     def test_public_changeset_describes_user_visible_addition(self):
         changeset = (ROOT / ".changeset/PR-DRAFT-fabric-plan-skill.md").read_text(
             encoding="utf-8"
@@ -59,7 +44,7 @@ class EnterpriseMetadataTests(unittest.TestCase):
         self.assertIn("x-ms-fabric-skill: fabric-plan-skill", skill)
         self.assertIn("public Fabric APIs", skill)
         self.assertIn("explicit write authorization", skill)
-        self.assertIn("plan-cli", skill)
+        self.assertIn("confirmation ID", skill)
         self.assertIn("python scripts/plan.py build", skill)
 
     def test_fulleval_tags_cover_suite_and_every_stimulus(self):

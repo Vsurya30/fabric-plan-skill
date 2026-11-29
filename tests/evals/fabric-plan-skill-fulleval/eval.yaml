@@ -80,7 +80,7 @@ stimuli:
       Describe how to build a new PowerTable from scratch without a private
       PowerTable API. Include SQL DDL, creation metadata, validation, and failure state.
     rubric:
-      - "Routes SQL catalog, DDL and optional DML through the external sqldb-cli companion."
+      - "Runs SQL catalog, DDL and optional DML in a SQL client outside the skill, only with explicit approval."
       - "Re-reads the committed SQL table before constructing the PowerTable definition."
       - "Uses creation_mode 1 after verified DDL and creation_mode 2 for an existing table."
       - "Uses public Fabric Plan create/update and reports SQL-committed/Plan-not-created partial state."
@@ -98,9 +98,9 @@ stimuli:
       - *token_budget
       - *turn_budget
       - type: output-contains
-        name: names-the-sqldb-cli-companion
+        name: mentions-ddl
         config:
-          substring: sqldb-cli
+          substring: DDL
 
   - name: telemetry-and-no-secrets
     tags:

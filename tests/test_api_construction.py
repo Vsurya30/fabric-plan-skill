@@ -29,11 +29,14 @@ class PivotTests(unittest.TestCase):
         with self.assertRaises(ValueError): compile_pivots([{'name':'X'}],self.s,Registry())
 
 class NewNativeTests(unittest.TestCase):
-    def test_blank_create_is_not_offered(self):
+    def test_blank_create_has_no_definition(self):
         class Fake:
-            def request(self,*args,**kwargs):
-                raise AssertionError('Blank creation must not reach the transport')
-        with self.assertRaisesRegex(ValueError, 'Unknown Plan operation'):
-            plan_operation(Fake(),'workspace','create-blank',name='New',label='new')
+            def request(self,m,r,b,**k): self.body=b;return {'status':201,'body':{'id':'new'}}
+            def finish(self,r,l): return r
+        c=Fake();plan_operation(c,'workspace','create-blank',name='New',label='new');self.assertEqual(c.body,{'displayName':'New'})
+    def test_blank_create_needs_a_name(self):
+        with self.assertRaisesRegex(ValueError,'Name'): plan_operation(object(),'workspace','create-blank',label='new')
+    def test_unknown_operation_is_refused(self):
+        with self.assertRaisesRegex(ValueError,'Unknown Plan operation'): plan_operation(object(),'workspace','patch-everything',label='x')
 
 if __name__=='__main__': unittest.main()

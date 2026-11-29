@@ -218,7 +218,7 @@
     "powertable": {
       "phase": "local",
       "description": "Construct a configured PowerTable from verified SQL catalog metadata with the product column defaults (Text, Number, Decimal, Date, Date time, Checkbox; displayed keys; All users row access).",
-      "inputs": "Name, authorized connection, sqldb-cli catalog and unique-index results (or physical table metadata), creation_mode 1 or 2, optional column overrides and a fresh export.",
+      "inputs": "Name, authorized connection, SQL catalog and unique-index query results (or physical table metadata), creation_mode 1 or 2, optional column overrides and a fresh export.",
       "command": "python scripts/plan.py powertable-table --input table.request.json --baseline current-definition.json --out candidate",
       "symbols": [
         "runtime.powertable_factory.table_from_request",
@@ -792,6 +792,24 @@
         "runtime.maintenance_shells.blank_powertable",
         "runtime.maintenance_shells.add_deferred_powertables"
       ]
+    },
+    "rename": {
+      "phase": "public-write",
+      "description": "Change the selected Plan's display name or description.",
+      "inputs": "Authorized destination with the Plan ID and the new name or description.",
+      "command": "python scripts/plan.py api rename --config destination.json --run run --label rename",
+      "symbols": [
+        "runtime.transport.plan_operation"
+      ]
+    },
+    "delete": {
+      "phase": "public-write",
+      "description": "Delete the selected Plan after confirming its ID and current name, then check that it is gone.",
+      "inputs": "Authorized destination with the Plan ID, confirmDeletePlanId and the current display name.",
+      "command": "python scripts/plan.py api delete --config destination.json --run run --label delete",
+      "symbols": [
+        "runtime.transport.plan_operation"
+      ]
     }
   },
   "modules": [
@@ -858,7 +876,7 @@
     },
     {
       "id": "PLAN-ITEMS",
-      "name": "List and inspect Plans",
+      "name": "List, inspect, rename or delete Plans",
       "guides": [
         {
           "file": "plan-rest-api.md"
@@ -866,18 +884,23 @@
       ],
       "operations": [
         "list",
-        "get"
+        "get",
+        "rename",
+        "delete"
       ],
       "aliases": [
         "list plans",
         "find a Plan by name",
-        "Plan metadata"
+        "Plan metadata",
+        "rename a Plan",
+        "Plan description",
+        "delete a Plan"
       ],
       "businessRequests": [
-        "List and inspect Plans in a workspace"
+        "List, inspect, rename or delete Plans in a workspace"
       ],
       "prerequisites": "Resolve the workspace and, for one Plan, its ID.",
-      "limitations": "Renaming and deleting a Plan belong to the plan-cli skill; this package ships no route for either write.",
+      "limitations": "Rename and delete need authorizedMutation; delete also needs confirmDeletePlanId equal to planId and the Plan's current name.",
       "coverage": "public-api"
     },
     {
@@ -1465,16 +1488,16 @@
       ],
       "businessRequests": [
         "Connect verified existing tables to PowerTable",
-        "Create new SQL tables with sqldb-cli and add them to PowerTable",
-        "Import a file or template into a new PowerTable through approved sqldb-cli DDL",
+        "Create new SQL tables with approved DDL and add them to PowerTable",
+        "Import a file or template into a new PowerTable through approved SQL DDL",
         "Analyze an existing PowerTable source through its saved definition",
         "Create PowerTable forms, automations and approval workflows in the Plan definition",
         "Repair a PowerTable with no Row access selection",
         "Report PowerTable approver-user assignment as unavailable without a public route",
         "Distinguish supported public routes from private PowerTable service routes"
       ],
-      "prerequisites": "Use sqldb-cli for authorized Fabric SQL discovery/DDL and re-read the committed catalog (PHYSICAL_METADATA_SQL and UNIQUE_METADATA_SQL). Supply physical schema, keys and an authorized source identity. Resolve a confirmed creation mode: 2 for an existing table, 1 for tables created by DDL (from scratch, file, template or snapshot). Author forms, automations and approval workflows on a fresh export.",
-      "limitations": "This skill does not execute SQL directly or call private service routes. New tables need external sqldb-cli DDL followed by public Plan definition creation. Approver-user assignment, semantic-model live sync, and private creation modes have no supported public route. Scheduled, form-submitted and button automations are not authored.",
+      "prerequisites": "Run authorized Fabric SQL discovery/DDL in your SQL client and re-read the committed catalog (PHYSICAL_METADATA_SQL and UNIQUE_METADATA_SQL). Supply physical schema, keys and an authorized source identity. Resolve a confirmed creation mode: 2 for an existing table, 1 for tables created by DDL (from scratch, file, template or snapshot). Author forms, automations and approval workflows on a fresh export.",
+      "limitations": "This skill does not execute SQL directly or call private service routes. New tables need approved DDL run in your SQL client followed by public Plan definition creation. Approver-user assignment, semantic-model live sync, and private creation modes have no supported public route. Scheduled, form-submitted and button automations are not authored.",
       "coverage": "local"
     },
     {

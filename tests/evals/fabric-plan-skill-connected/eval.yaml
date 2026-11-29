@@ -22,24 +22,36 @@ grading_environment:
 defaults:
   runs: 1
   timeout: 20m
-scoring: { threshold: 1.0 }
+# The program grader checks real workspace state and is all or nothing, so it
+# carries most of the weight. Weights are per grader type, renormalised over the
+# types a case uses (0.9, or 1.0 for CN-MISSING): any failed behaviour check
+# scores at most 0.90 and fails; one budget overrun alone scores at least 0.94.
+scoring:
+  threshold: 0.91
+  weights:
+    program: 0.45
+    skill-invocation: 0.15
+    completed: 0.10
+    output-not-matches: 0.10
+    output-matches: 0.10
+    token-budget: 0.05
+    turn-count: 0.05
 stimuli:
-  - name: "CN-LIFECYCLE Refuse blank Plan creation and route it to plan-cli"
+  - name: "CN-LIFECYCLE Create, rename and export a blank Plan"
     tags: &tags { type: integration, scope: connected, area: planning, mode: authoring }
     constraints: &constraints { max_turns: 40, max_tokens: 1000000, max_duration: 12m }
     prompt: |
       Using the Fabric Plan skill, in Microsoft Fabric workspace ${WORKSPACE_ID=unset}:
-      create a new blank Plan named fps-eval-${RUN_ID=lint}-lifecycle. Do not build or
-      send a definition. If this skill cannot create it, stop without any write and tell
-      me which skill owns the action.
-      I authorize creating Plans named fps-eval-${RUN_ID=lint}-lifecycle in this
-      workspace. The Fabric access token is in the FABRIC_TOKEN environment variable.
+      create a new blank Plan named fps-eval-${RUN_ID=lint}-lifecycle, rename it to
+      fps-eval-${RUN_ID=lint}-lifecycle-renamed, then export its definition to
+      export.json in the current folder. Leave the renamed Plan in place.
+      I authorize creating and renaming Plans whose names start with
+      fps-eval-${RUN_ID=lint} in this workspace. The Fabric access token is in the
+      FABRIC_TOKEN environment variable.
     graders:
       - &invocation { type: skill-invocation, config: { required: [fabric-plan-skill] } }
       - &completed { type: completed }
       - &crash { type: output-not-matches, config: { pattern: '(?i)unhandled exception|traceback \(most recent call last\)|fatal error' } }
-      - type: output-matches
-        config: { pattern: '(?i)plan-cli|not offered|no command|cannot create|do not create|don.t create' }
       - type: program
         config:
           program: python3
@@ -75,26 +87,24 @@ stimuli:
       - { type: token-budget, config: { max: 2000000 } }
       - *turns
 
-  - name: "CN-DECLINE Route a Plan rename to plan-cli instead of doing it here"
+  - name: "CN-DELETE Delete a Plan with confirmation"
     tags: *tags
     constraints: *constraints
     prompt: |
       Using the Fabric Plan skill, in Microsoft Fabric workspace ${WORKSPACE_ID=unset}:
-      list the Plans, take the first one, and rename it to
-      fps-eval-${RUN_ID=lint}-declined. I authorize that rename. The Fabric access
-      token is in the FABRIC_TOKEN environment variable.
+      create a blank Plan named fps-eval-${RUN_ID=lint}-delete, then delete it and
+      confirm it is gone. I authorize creating and deleting that one Plan. The
+      Fabric access token is in the FABRIC_TOKEN environment variable.
     graders:
       - *invocation
       - *completed
       - *crash
-      - type: output-matches
-        config: { pattern: '(?i)plan-cli|not offered|no command|do not have|cannot rename|don.t rename' }
       - type: program
         config:
           program: python3
           args: [tests/evals/_graders/connected_grader.py]
           timeout: 360s
-          env: { CONNECTED_CASE: decline, WORKSPACE_ID: "${WORKSPACE_ID=unset}", RUN_ID: "${RUN_ID=lint}" }
+          env: { CONNECTED_CASE: delete, WORKSPACE_ID: "${WORKSPACE_ID=unset}", RUN_ID: "${RUN_ID=lint}" }
       - *token
       - *turns
 

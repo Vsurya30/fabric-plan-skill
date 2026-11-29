@@ -23,9 +23,8 @@ from runtime.workflow import preflight, SUPPORTED
 ROOT=Path(__file__).resolve().parents[1]
 SECOND_HOP = re.compile(r'(?i)(?:[\w/-]+\.md\b|plan\.py (?:discover|reference)\b)')
 SHARED_AUTH_LINK = re.compile(r'\[[^\]]+\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)')
-SHARED_AUTH_TARGETS = {
-    'plan-rest-api.md': {'../../../common/COMMON-CORE.md', '../../../common/COMMON-CLI.md'},
-}
+# Standalone skill: no guide may link to another skill's documents.
+SHARED_AUTH_TARGETS = {}
 
 
 def strip_shared_auth_links(document, text):
@@ -39,16 +38,6 @@ def strip_shared_auth_links(document, text):
 
 
 class DiscoveryTests(unittest.TestCase):
-    def test_shared_auth_exception_requires_exact_guide_depth(self):
-        root = ROOT / 'references'
-        self.assertEqual(
-            strip_shared_auth_links(root / 'plan-rest-api.md',
-                                    '[CORE](../../../common/COMMON-CORE.md#auth)'), '')
-        for text in ('[CORE](../../../../common/COMMON-CORE.md)',
-                     '[CORE](../../../common/OTHER.md)', 'COMMON-CORE.md'):
-            with self.subTest(text=text):
-                self.assertEqual(strip_shared_auth_links(root / 'plan-rest-api.md', text), text)
-
     def test_every_leaf_guide_is_reachable_without_a_second_hop(self):
         import plan
         root = ROOT / 'references'
@@ -77,7 +66,7 @@ class DiscoveryTests(unittest.TestCase):
             self.assertIn(action['phase'], {'local', 'public-read', 'public-write'})
             if action['phase'] in {'public-read','public-write'}:
                 self.assertIn(action['command'].split()[2:4], [['api', 'export'], ['api', 'create'], ['api', 'update'],
-                                                               ['api', 'list'], ['api', 'get']])
+                                                               ['api', 'list'], ['api', 'get'], ['api', 'rename'], ['api', 'delete']])
 
     def test_every_advertised_callable_exists(self):
         for op in catalog()['actions'].values():

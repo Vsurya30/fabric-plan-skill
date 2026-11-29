@@ -25,7 +25,9 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # helpers: bridge reconciliation, column-config reconciliation, a negative-variance fixture,
 # Navigator target validation, Pivot selection and saved storage-link auditing. Guards that carry
 # product knowledge stayed and are advertised as catalog symbols or recorded in the gaps ledger.
-RUNTIME_CEILINGS = {"modules": 72, "lines": 9751, "subcommands": 49}
+# +15 lines: Plan item create-blank, rename and confirmed delete are back in plan_operation,
+# because this standalone skill has no other skill to hand item lifecycle writes to.
+RUNTIME_CEILINGS = {"modules": 72, "lines": 9766, "subcommands": 49}
 
 
 def cli_subcommands():

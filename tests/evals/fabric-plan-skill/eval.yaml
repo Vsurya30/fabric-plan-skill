@@ -1,4 +1,4 @@
-# Smoke evaluation for fabric-plan-skill, following the skills-for-fabric layout:
+# Smoke evaluation for fabric-plan-skill. Layout:
 # tests/evals/<skill>/eval.yaml (smoke) beside tests/evals/<skill>-fulleval/eval.yaml.
 # Every stimulus is offline: no Fabric workspace, token or network call is needed.
 # Budgets are first ceilings, set above the work each case does; recalibrate them

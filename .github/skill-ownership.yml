@@ -1,9 +1,0 @@
-schemaVersion: 3
-teams:
-  planning:
-    displayName: Microsoft Fabric Planning
-    scope: Fabric Plan definition authoring, validation and repair, definition inspection and read-only Plan listing. A Plan is created or updated here only as part of definition authoring. Plan item rename and delete belong to the plan-cli skill and are not claimed here.
-skills:
-  fabric-plan-skill:
-    owningTeam: planning
-    area: item

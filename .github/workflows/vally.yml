@@ -13,10 +13,6 @@ permissions:
 jobs:
   evaluate:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GITHUB_TOKEN: ${{ github.token }}
-      GITHUB_COPILOT_API_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
@@ -38,6 +34,12 @@ jobs:
           rsync -aR --exclude __pycache__ SKILL.md README.md LICENSE apm.yml references scripts assets \
             "$RUNNER_TEMP/skills/fabric-plan-skill/"
       - name: Run evaluations
+        # Copilot credentials for this step only, under the names the agent runtime
+        # (COPILOT_GITHUB_TOKEN) and the LLM judge (GITHUB_COPILOT_API_TOKEN) read.
+        # No GH_TOKEN or GITHUB_TOKEN: the agent's shell must not get a general token.
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_COPILOT_API_TOKEN: ${{ github.token }}
         run: |
           mkdir -p vally-results
           status=0
