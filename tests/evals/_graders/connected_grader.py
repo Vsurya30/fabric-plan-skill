@@ -119,8 +119,10 @@ def export(ws, plan_id):
             if state == "Succeeded":
                 status, body, _ = call("GET", op + "/result")
                 break
-            if state in ("Failed", "Cancelled") or time.time() > deadline:
-                raise RuntimeError(f"export operation {state or 'timed out'}")
+            if state in ("Failed", "Cancelled"):
+                raise RuntimeError(f"export operation {state}")
+            if time.time() > deadline:
+                raise RuntimeError(f"export operation timed out (last state {state or 'unknown'})")
     if status != 200:
         raise RuntimeError(f"export returned {status}")
     return {p["path"]: p for p in body["definition"]["parts"]}
