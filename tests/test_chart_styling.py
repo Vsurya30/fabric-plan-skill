@@ -1,10 +1,9 @@
-"""Chart styling split across its two channels: the data-label store slice and the AI schema."""
+"""Chart data-label styling, written to the chart store slice the format panel writes."""
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))  # runtime/ importable under unittest and pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'tests'))  # reuse the offline dashboard example
 import unittest
 from pathlib import Path
-from runtime.chart_styling import (DATALABELS, FIELD, ai_chart_state, apply_chart_style, chart_style,
-                                   data_labels, merge_styles, with_chart_style)
+from runtime.chart_styling import DATALABELS, apply_chart_style, data_labels, merge_styles
 from runtime.construct import build
 from runtime.ibcs_charts import chart_theme, describe, recipe_chart
 from runtime.identity import Registry
@@ -13,10 +12,10 @@ from runtime.codec import load
 from test_context_intelligence import example
 
 ROOT = Path(__file__).resolve().parents[1]
-STYLE = {'aiSchema': True, 'background': '#fafafa', 'font': {'color': '#1f1f1f', 'size': 12},
-         'dataLabels': {'all': {'show': True, 'fontSize': 10},
-                        'measures': {'Units': {'bold': True, 'position': 'outside'}},
-                        'variance': {'show': True, 'display': 'minMax', 'color': '#cc0000'}}}
+STYLE = {'dataLabels': {'all': {'show': True, 'fontSize': 10},
+                        'measures': {'Units': {'bold': True, 'position': 'outside'}}}}
+NO_SWITCH_FREE_CHANNEL = ({'aiSchema': True}, {'theme': 'ibcs'}, {'background': '#fafafa'},
+                          {'font': {'size': 12}})
 
 
 def props(visual_type=50):
@@ -40,91 +39,45 @@ def saved_labels(p):
     return loads(value) if isinstance(value, str) else value
 
 
-class SchemaState(unittest.TestCase):
-    def test_ai_schema_styling_requires_explicit_opt_in(self):
-        styles = [
-            {'theme': 'ibcs'},
-            {'background': '#fafafa'},
-            {'font': {'size': 12}},
-            {'dataLabels': {'variance': {'show': True}}},
-            {'background': '#fafafa', 'dataLabels': {'all': {'show': True}}},
-        ]
-        for style in styles:
+class StyleKeys(unittest.TestCase):
+    def test_options_without_a_switch_free_channel_are_refused(self):
+        for style in NO_SWITCH_FREE_CHANNEL:
             with self.subTest(style=style):
-                with self.assertRaisesRegex(ValueError, 'aiSchema.*planningAIAssistant'):
-                    apply_chart_style(waterfall_props(), style)
+                with self.assertRaisesRegex(ValueError, 'Unconsumed chart style options.*dataLabels'):
+                    apply_chart_style(waterfall_props(), {**style, 'dataLabels': {'all': {'show': True}}})
 
-    def test_ai_schema_opt_in_must_be_boolean(self):
-        for value in ('true', 1, None):
-            with self.subTest(value=value):
-                with self.assertRaisesRegex(ValueError, 'aiSchema.*true or false'):
-                    apply_chart_style(waterfall_props(), {'aiSchema': value, 'background': '#fafafa'})
-
-    def test_store_labels_remain_available_when_ai_schema_is_disabled(self):
-        p = apply_chart_style(waterfall_props(), {
-            'aiSchema': False, 'dataLabels': {'all': {'show': True, 'bold': True}}})
-        self.assertNotIn(FIELD, p)
-        self.assertTrue(saved_labels(p)['labelStyle']['default']['enabled'])
-
-    def test_style_maps_onto_the_sections_the_compiler_reads(self):
-        self.assertEqual(ai_chart_state({'theme': 'ibcs', **STYLE}),
-                         {'canvas': {'theme': 'ibcs', 'background': '#fafafa',
-                                     'font': {'color': '#1f1f1f', 'size': 12}},
-                          'dataLabel': {'all': {'show': True, 'fontSize': 10},
-                                        'measures': {'Units': {'bold': True, 'position': 'outside'}},
-                                        'variance': {'show': True, 'display': 'minMax', 'color': '#cc0000'}}})
-
-    def test_a_key_or_value_the_validator_rejects_fails_the_build(self):
-        bad = [{'fill': '#ffffff'}, {'font': {'weight': 'bold'}}, {'theme': 'corporate'},
-               {'dataLabels': {'labelFormat': {}}}, {'dataLabels': {'all': {'colour': '#fff'}}},
-               {'dataLabels': {'all': {'color': ''}}}, {'dataLabels': {'all': {'display': 'topMost'}}},
-               {'dataLabels': {'all': {'position': 'middle'}}}, {'dataLabels': {'all': {'fontSize': '10'}}},
-               {'dataLabels': {'all': {'show': 'yes'}}}, {'dataLabels': {'measures': {}}},
-               {'dataLabels': {'measures': {'Units': {'underline': 'true'}}}},
-               {'dataLabels': {'variance': {'underline': True}}}]
-        for style in bad:
-            with self.subTest(style=style):
-                with self.assertRaises(ValueError):
-                    ai_chart_state(style)
+    def test_variance_labels_are_refused(self):
+        with self.assertRaisesRegex(ValueError, 'no section variance'):
+            apply_chart_style(waterfall_props(), {'dataLabels': {'variance': {'show': True}}})
 
     def test_a_style_that_sets_nothing_is_refused(self):
-        for empty in ({}, {'dataLabels': {}}, {'aiSchema': True}):
+        for empty in ({}, {'dataLabels': {}}):
             with self.subTest(style=empty):
-                with self.assertRaises(ValueError) as caught:
-                    apply_chart_style(props(), empty)
-                self.assertIn('sets nothing', str(caught.exception))
+                with self.assertRaisesRegex(ValueError, 'sets nothing'):
+                    apply_chart_style(waterfall_props(), empty)
 
-    def test_the_state_is_a_sibling_of_the_saved_slices(self):
-        p = apply_chart_style(waterfall_props(), {'aiSchema': True, 'background': '#fafafa',
-                                                 'font': STYLE['font'],
-                                                 'dataLabels': {'measures': {'Sales': {'bold': True}}}})
-        self.assertEqual(p[FIELD]['canvas']['background'], '#fafafa')
-        self.assertIn(FIELD, p)                      # beside visualState, not inside it
-        self.assertIn(DATALABELS, p['visualState'])  # and labels inside visualState
-        self.assertEqual(data_labels(p)['labelStyle'][' Sales']['fontStyle'], {'isBold': True})
-        self.assertIsNone(chart_style(props()))
+    def test_a_style_that_is_not_an_object_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'takes dataLabels'):
+            apply_chart_style(waterfall_props(), ['dataLabels'])
+
+    def test_labels_are_saved_only_inside_visual_state(self):
+        p = apply_chart_style(waterfall_props(), STYLE | {'dataLabels': {'measures': {'Sales': {'bold': True}}}})
+        self.assertEqual(set(p) - set(waterfall_props()), set())
+        self.assertIn(DATALABELS, p['visualState'])
         self.assertIsNone(data_labels(props()))
 
     def test_only_an_analytics_plus_chart_carries_chart_style(self):
         for visual_type in (25, 203):
             with self.subTest(visualType=visual_type):
-                with self.assertRaises(ValueError) as caught:
+                with self.assertRaisesRegex(ValueError, 'visualType 50'):
                     apply_chart_style(props(visual_type), STYLE)
-                self.assertIn('visualType 50', str(caught.exception))
 
     def test_a_later_style_replaces_only_the_options_it_names(self):
-        page = {'background': '#111111', 'font': {'size': 12}, 'dataLabels': {'all': {'fontSize': 10}}}
-        chart_specific = {'background': '#222222', 'font': {'color': '#eeeeee'},
-                          'dataLabels': {'measures': {'Units': {'bold': True}}}}
+        page = {'dataLabels': {'all': {'fontSize': 10, 'bold': False}}}
+        chart_specific = {'dataLabels': {'all': {'bold': True}, 'measures': {'Units': {'color': 'red'}}}}
         self.assertEqual(merge_styles(page, chart_specific),
-                         {'background': '#222222', 'font': {'size': 12, 'color': '#eeeeee'},
-                          'dataLabels': {'all': {'fontSize': 10}, 'measures': {'Units': {'bold': True}}}})
-        self.assertEqual(page['font'], {'size': 12})
-        carried = with_chart_style(props(), {'canvas': {'background': '#111111', 'font': {'size': 12}}})
-        self.assertEqual(with_chart_style(carried, {'canvas': {'background': '#222222'},
-                                                    'dataLabel': {'all': {'show': True}}})[FIELD],
-                         {'canvas': {'background': '#222222', 'font': {'size': 12}},
-                          'dataLabel': {'all': {'show': True}}})
+                         {'dataLabels': {'all': {'fontSize': 10, 'bold': True}, 'measures': {'Units': {'color': 'red'}}}})
+        self.assertEqual(page['dataLabels']['all'], {'fontSize': 10, 'bold': False})
 
 
 class StoreSliceDataLabels(unittest.TestCase):
@@ -141,7 +94,6 @@ class StoreSliceDataLabels(unittest.TestCase):
             self.assertFalse(entry['contrastColor'])
             self.assertEqual(entry['background'], 'green')
             self.assertTrue(entry['showBackgroundColor'])
-        self.assertNotIn(FIELD, p)
 
     def test_the_store_keys_labels_by_measure_name_and_alongside_the_bucket(self):
         """savePropertyAgainstRole is false in this product build, so AC/PY alone are dead keys.
@@ -248,13 +200,6 @@ class StoreSliceDataLabels(unittest.TestCase):
             self.assertEqual(entry['fontSize'], 10)
             self.assertTrue(entry['isUserChangedFontSize'])
 
-    def test_variance_labels_still_need_the_ai_channel(self):
-        p = apply_chart_style(waterfall_props(), {'aiSchema': True,
-                                                 'dataLabels': {'variance': {'show': True, 'display': 'minMax'}}})
-        self.assertEqual(p[FIELD], {'dataLabel': {'variance': {'show': True, 'display': 'minMax'}}})
-        self.assertNotIn(DATALABELS, p['visualState'])
-
-
 class ThemeOwnedFields(unittest.TestCase):
     """The product treats label color, background, size and bold as theme-derived and strips them."""
 
@@ -286,25 +231,19 @@ class Builders(unittest.TestCase):
         self.assertTrue(saved['Units']['fontStyle']['isBold'])
         self.assertEqual(saved['Price']['fontSize'], 10)
         self.assertTrue(saved['Units']['enabled'])
-        self.assertEqual(p[FIELD]['dataLabel']['variance']['display'], 'minMax')
-        self.assertEqual(describe(p)['style']['canvas']['background'], '#fafafa')
-
-    def test_a_chart_on_the_plan_theme_can_still_be_styled(self):
-        p = recipe_chart(self.model(), self.chart_spec(theme='plan', style={'aiSchema': True, 'theme': 'ibcs'}), Registry())
-        self.assertEqual(chart_theme(p), 'plan')
-        self.assertEqual(p[FIELD], {'canvas': {'theme': 'ibcs'}})
+        self.assertNotIn('style', describe(p))
 
     def test_plain_column_chart_and_card_take_a_style(self):
         model = self.model()
         column = column_chart(model, {'label': 'Sales by Region', 'category': 'Region[Region]',
                                       'field': 'Metrics[Units]', 'style': STYLE}, Registry())
-        self.assertEqual(column[FIELD]['canvas']['font']['size'], 12)
+        self.assertTrue(data_labels(column)['labelStyle']['Units']['fontStyle']['isBold'])
         kpi = card(model, {'field': 'Metrics[Units]', 'label': 'Units',
-                           'style': {'aiSchema': True, 'background': '#fafafa'}}, Registry())
-        self.assertEqual(kpi[FIELD], {'canvas': {'background': '#fafafa'}})
-        self.assertEqual(chart(model, {'label': 'Sales by Region', 'category': 'Region[Region]',
-                                       'field': 'Metrics[Units]', 'style': STYLE}, Registry())[FIELD],
-                         column[FIELD])
+                           'style': {'dataLabels': {'all': {'fontSize': 9}}}}, Registry())
+        self.assertEqual(data_labels(kpi)['labelStyle']['default']['fontSize'], 9)
+        self.assertEqual(data_labels(chart(model, {'label': 'Sales by Region', 'category': 'Region[Region]',
+                                                   'field': 'Metrics[Units]', 'style': STYLE}, Registry())),
+                         data_labels(column))
 
     def test_an_unknown_style_option_is_named(self):
         with self.assertRaises(ValueError) as caught:
@@ -317,10 +256,9 @@ class PageReach(unittest.TestCase):
     def built(self):
         model, spec = example()
         page = spec['dashboards'][0]
-        page['style'] = {'aiSchema': True, 'background': '#fafafa', 'font': {'color': '#1f1f1f'},
-                         'dataLabels': {'all': {'fontSize': 10}}}
+        page['style'] = {'dataLabels': {'all': {'fontSize': 10}}}
         page['charts'] = [{'label': 'Amount by area', 'category': 'Geography[Area]', 'field': 'Facts[Amount]',
-                           'aggregation': 'sum', 'style': {'background': '#000000'}},
+                           'aggregation': 'sum', 'style': {'dataLabels': {'all': {'bold': True}}}},
                           {'label': 'Total by area', 'category': 'Geography[Area]', 'field': 'Facts[Total]'}]
         spec['requiredCapabilities'].append('intelligence.charts')
         return build(model, spec)
@@ -336,18 +274,16 @@ class PageReach(unittest.TestCase):
                 named[p['layerProperties']['layerProperties']['name']] = p
         self.assertEqual(len(named), 5)  # three KPI cards and two charts
         for p in named.values():
-            self.assertEqual(p[FIELD]['canvas']['font']['color'], '#1f1f1f')
             self.assertEqual({e['fontSize'] for e in data_labels(p)['labelStyle'].values()}, {10})
-        charts = [name for name, p in named.items() if p['visualState'].get('chartType') != 'CARD']
-        self.assertEqual(len(charts), 2)
-        self.assertEqual({named[n][FIELD]['canvas']['background'] for n in charts}, {'#fafafa', '#000000'})
-        self.assertEqual(named['Amount by area'][FIELD]['canvas']['background'], '#000000')
+        bold = data_labels(named['Amount by area'])['labelStyle']['default']['fontStyle']
+        self.assertEqual(bold, {'isBold': True})
+        self.assertNotIn('fontStyle', data_labels(named['Total by area'])['labelStyle']['default'])
 
-    def test_a_page_with_no_style_writes_no_chart_state(self):
+    def test_a_page_with_no_style_writes_no_label_slice(self):
         model, spec = example()
         for path, entry in build(model, spec)['raw'].items():
             if path.endswith('properties.json'):
-                self.assertNotIn(FIELD, entry['properties'])
+                self.assertNotIn(DATALABELS, entry['properties'].get('visualState', {}))
 
 
 if __name__ == '__main__':

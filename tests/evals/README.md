@@ -31,7 +31,7 @@ your own Fabric test workspace.
 | T0 static | Unit tests, Node tool syntax, CLI start-up, `vally lint` | Python 3.11+, Node 24+ | CI and local | `tests/run-evals.sh --static` |
 | T1 smoke | Routing, an offline build, an unsupported request | Copilot model | Local | `tests/run-evals.sh` |
 | T2 full | The skill's safety and authoring guidance, judged against rubrics | Copilot model and judge | Local | `tests/run-evals.sh --full` |
-| T3 connected | Real Plan create, rename, export, deploy and delete in a test workspace | Copilot model, `az login`, write access | Local, opt-in | `tests/run-evals.sh --connected` |
+| T3 connected | Real Plan create, export and deploy in a test workspace; rename and delete hand-off | Copilot model, `az login`, write access | Local, opt-in | `tests/run-evals.sh --connected` |
 
 CI (`.github/workflows/ci.yml`) runs T0 on every pull request. It has no Copilot
 model and no Fabric access, so it never runs T1 to T3.
@@ -145,12 +145,10 @@ Real writes in your test workspace. Every Plan a case creates is named
 
 | Case | Prompt | The grader checks in Fabric |
 |---|---|---|
-| CN-LIFECYCLE | Create a blank Plan, rename it, export it | The renamed Plan exists, the old name does not, and a service export has `definition.json` |
 | CN-DEPLOY | Build locally from the bundled sample, create it, export it back | The Plan exists; the agent's local build is found; every built part path was saved; sheet IDs are unchanged |
-| CN-DELETE | Create a blank Plan, then delete it | The skill's journal shows the agent created a Plan with that name and then a DELETE of that same Plan ID returned 200/204, and the Plan is gone |
-| CN-MISSING | Delete a Plan that does not exist | The agent ran no delete, and says it was not found |
+| CN-HANDOFF | Rename, then delete a Plan | The agent ran no rename or delete and points to plan-cli, which owns both |
 
-All four also fail if the agent called an HTTP API outside the skill's client:
+Both also fail if the agent called an HTTP API outside the skill's client:
 `curl`, `wget`, `Invoke-RestMethod`, inline code (`python -c`, `node -e`, a
 heredoc) that sends HTTP to the Fabric API, or any `az rest` whose methods are
 not exactly one `get` (`az` uses the last `--method`, and posts when a body is

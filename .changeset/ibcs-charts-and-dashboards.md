@@ -11,4 +11,4 @@ audience: public
 ### Changed
 
 - Plain dashboard column charts now save the `COLUMN_VERTICAL` template that Fabric already loads them with, so their buckets are checked against a known template.
-- Chart styles write data labels without a feature switch. Background, global font, AI-schema theme and variance labels require explicit `aiSchema: true`; the host still needs `planningAIAssistant` enabled to render that AI schema.
+- Chart styles write data labels without a feature switch. Chart background, global font and variance labels are not written.
