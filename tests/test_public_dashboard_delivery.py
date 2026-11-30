@@ -250,6 +250,29 @@ class SavedGeometryIntentTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'failed')
                 self.assertIn('cannot be read', ' '.join(result['findings']))
 
+    def test_a_duplicate_sheet_identity_in_the_export_is_refused(self):
+        saved = self.saved()
+        sheets = saved['definition.json']['sheets']
+        sheets.append(deepcopy(next(s for s in sheets if s['recordGuid'] == self.page)))
+        with self.assertRaisesRegex(ValueError, 'duplicate sheet identity'):
+            audit_geometry(saved, self.intent)
+
+    def test_a_reviewed_planning_sheet_is_not_accepted_as_a_dashboard(self):
+        planning = next(s['recordGuid'] for s in self.raw['definition.json']['sheets']
+                        if s['sheetType'] == 'PLANNING')
+        intent = deepcopy(self.intent)
+        intent['dashboards'][planning] = deepcopy(intent['dashboards'][self.page])
+        result = audit_geometry(self.saved(), intent)
+        self.assertEqual(result['status'], 'failed')
+        self.assertIn(planning + ': reviewed dashboard is not a dashboard page', result['findings'])
+
+    def test_a_changed_embedded_visual_inventory_is_reported(self):
+        intent = deepcopy(self.intent)
+        intent['dashboards'][self.page]['otherEmbeds'] = ['00000000-0000-4000-8000-0000000000e1']
+        findings = ' '.join(audit_geometry(self.saved(), intent)['findings'])
+        self.assertIn('embedded visual inventory differs', findings)
+        self.assertIn(self.intent['dashboards'][self.page].get('name') or self.page, findings)
+
     def test_an_ambiguous_direct_owner_is_never_resolved_by_the_last_sheet(self):
         rival = '00000000-0000-4000-8000-0000000000c3'
         saved = self.saved()

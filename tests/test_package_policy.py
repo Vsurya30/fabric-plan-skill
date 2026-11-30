@@ -64,7 +64,8 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # a saved export decodes exact numbers as Decimal while an authored or --home layout holds floats, and
 # reporting a layout the target kept as one it lost is worse than the number-form difference it replaces.
 # No module, subcommand or route was added; audit-definition --home stays the standalone check of any export.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10347, "subcommands": 49}
+# +2 lines: provision names a missing or blank destination "name" instead of failing on a bare KeyError.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10349, "subcommands": 49}
 
 
 def cli_subcommands():
