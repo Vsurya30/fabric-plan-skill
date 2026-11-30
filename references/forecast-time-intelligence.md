@@ -83,7 +83,7 @@ and roll-up explicitly. Do not create a new calendar axis merely for the comment
 
 ## Cutoff and period calculation
 
-Resolve one cutoff date at the requested scope. A selected month without a year is ambiguous. Distinguish an exact date cutoff from month end. For a dataset-backed date list, use `date_parameter_bundle` with actual date members; expressions use `VR_CALC_VARIABLE_<id>`, not the displayed label.
+Resolve one cutoff date at the requested scope. A selected month without a year is ambiguous. Distinguish an exact date cutoff from month end. For a shared review cutoff, evaluate the chain in that order: dashboard slicer -> DAX `SELECTEDVALUE` -> the exposed Planning measure that the QTD/MTD/YTD expressions read. Use the sheet-parameter fallback only when a date column is unavailable, and keep date and string period IDs separate rather than reusing one control for both. For a dataset-backed date list, use `date_parameter_bundle` with actual date members; expressions use `VR_CALC_VARIABLE_<id>`, not the displayed label.
 
 Exact native date-list patterns (replace symbolic IDs with current IDs):
 

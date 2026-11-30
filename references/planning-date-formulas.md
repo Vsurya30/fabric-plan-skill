@@ -45,6 +45,8 @@ The second request should produce `SUM(SELECT(M_401, 1, COLUMN.LEAFINDEX))` in `
 
 `COLUMN.CURRENT_PERIOD` returns the date of the column being evaluated. `SHIFT(date, offsetText)` returns a date suitable for either boundary. For a variable window, construct the offset with `CONCATENATE([Period Count], [Period Unit])`. For example, to cover the **next N months** use `SHIFT(COLUMN.CURRENT_PERIOD, "1M")` through `SHIFT(COLUMN.CURRENT_PERIOD, CONCATENATE([N], "M"))`, with N positive. Check how the first and last visible periods behave when the full window extends beyond the grid.
 
+Resolve the operator from the relationship, and settle what *previous* means before choosing one. A rate applied to the series' own preceding value compounds, so it takes a column offset against the prior stage. Retrieving a separately named price or benchmark from another period is a `VALUEAT` lookup. An aggregate from the first ordered stage through the evaluated stage uses `SELECT` with `COLUMN.LEAFINDEX`. A calendar window uses explicit date bounds. When "previous" could mean either the preceding stage or the prior calendar period and the axis is unknown, that distinction is a question to resolve, not a default to guess.
+
 ## Business prompts
 
 The business prompt table in the Planning date formula business use cases guides groups planner requests and worked expressions by formula, including examples that use hidden helper measures.

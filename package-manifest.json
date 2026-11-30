@@ -54,6 +54,7 @@
   },
   "limits": {
     "references_markdown_max_bytes": 20000,
+    "skill_markdown_max_bytes": 11000,
     "tracked_bytecode_allowed": false
   },
   "notes": {

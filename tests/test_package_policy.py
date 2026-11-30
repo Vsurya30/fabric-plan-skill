@@ -159,6 +159,18 @@ class PackagePolicyTests(unittest.TestCase):
         self.assertEqual([p.name for p in (ROOT / "references").iterdir() if p.suffix != ".md"], [])
         self.assertTrue((ROOT / "assets/preservation-manifest.json").is_file())
 
+    def test_skill_markdown_stays_within_its_load_budget(self):
+        # SKILL.md loads on every use of the skill, so it carries decisions, not procedures.
+        # The floor is structural: the one-hop rule links every guide in references/ and the
+        # enterprise gate pins the Must/Prefer/Avoid and Examples headings plus the
+        # write-boundary wording. Grow this ceiling only in a pull request that says which
+        # decision needed the room; procedures belong in the guide that owns them.
+        limit = json.loads((ROOT / "package-manifest.json").read_text())["limits"][
+            "skill_markdown_max_bytes"
+        ]
+        size = (ROOT / "SKILL.md").stat().st_size
+        self.assertLessEqual(size, limit)
+
     def test_request_examples_use_deterministic_synthetic_id_ranges(self):
         examples = [
             ROOT / "assets/examples/planning-presentation.request.json",

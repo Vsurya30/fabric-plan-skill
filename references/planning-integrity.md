@@ -39,6 +39,12 @@ user formatting. Body fontSize is a positive numeric string; headerFontSize is a
 positive pixel string; Column Style fontSize is a number. Both boolean and numeric
 types are checked. Do not substitute CSS properties or write row heights here.
 
+Separately, a new Planning sheet seeds `row_height_config.custom_row_height` with the
+grand-total row ID so the product has the frontend height it expects, and an unrelated
+formatting or integrity pass carries an existing map through unchanged rather than
+rebuilding it. Heights in that map are native unsigned 32-bit integers; a non-integer or
+out-of-range value fails the check.
+
 For each present supported Column Style category, complete each present `read`
 or `edit` mode independently from the bundled preset. Preserve each mode's
 explicit values, including borderSides null and borderWidth zero. A missing mode

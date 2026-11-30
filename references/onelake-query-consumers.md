@@ -49,7 +49,9 @@ No initial refresh is required for a correctly wired deployment. Validate source
 ownership, selected output types, dependency edges and semantic dimension/context
 mapping; report materialization and edit-to-P&L propagation separately. A metadata
 read failure may use only documented bounded GET alternatives. Never replay
-mutations across API versions or switch storage modes automatically.
+mutations across API versions or switch storage modes automatically. Resolving both
+consumer forms needs current metadata from this artifact alone: no earlier graph,
+prior export, chat history or task-local repair script is an input.
 
 The source-aware `resolve_measure`, `registered_measure`, recipe comparison phase
 and output-rebinding helper also use this domain, so callers must not pre-index

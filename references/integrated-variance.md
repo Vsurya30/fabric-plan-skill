@@ -5,7 +5,11 @@ Use a vertical integrated variance column when comparing actual or planned value
 Examples: sales actuals versus targets, forecast versus actuals, proposed salary
 versus base salary, expense budget versus spend, and risk-adjusted outlook versus
 baseline. Choose the comparison direction from the business meaning. AC and PY
-are chart roles: PY need not mean previous year. Preserve meaningful business
+are chart roles: PY need not mean previous year. Put the result being assessed in
+AC and its baseline in PY. For a planning review, prefer the Power BI actuals
+measure from the semantic model paired with the corresponding input or forecast
+from the owning Planning sheet; AC/PY assignments or grouped bars alone do not
+satisfy the baseline-comparison default. Preserve meaningful business
 captions, units, category grain, filters and source-specific field identities.
 An increase in cost is not automatically favorable; preserve configured sign and
 color polarity, or explicitly select it from the business requirement for new work.
@@ -23,3 +27,10 @@ requires type 50, one numeric AC and one numeric PY, and category grouping. It
 preserves assignments, source IDs, measure GUIDs, filter cards, titles and geometry.
 
 Keep the top-level type, template, visible AC configuration and chart mode consistent. The integrated view still needs the PY assignment even though its renderer configuration has only one visible AC entry. The product also defines a horizontal integrated-variance column type, `COLUMN_INTEGRATED_HORIZONTAL`, but has no chart template for it, so do not author it. The candidate is not a rendered chart or evidence of calculated variance.
+
+`apply_integrated_variance` only restyles a chart whose AC/PY fields already
+resolve. Resolve From Sheets and query-backed bindings with
+`resolve-measure-binding` before the post-import chart phase: a From Sheets role
+needs a produced measure on the owner, and a Native Planning companion is not one.
+The command refuses a chart that does not have exactly one numeric AC and one
+numeric PY field at category grain rather than substituting a label-derived field.

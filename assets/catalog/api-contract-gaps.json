@@ -120,6 +120,48 @@
         "references/chart-styling.md",
         "SKILL.md"
       ]
+    },
+    {
+      "id": "dashboard-intent-audit",
+      "status": "not-in-package",
+      "request": "Audit each dashboard against a declared per-dashboard intent brief and write one audit receipt per dashboard.",
+      "reason": "A sibling package exposes an audit-dashboards command, a dashboardIntent spec key and <label>.dashboard-audit.json receipts. This package has no such key or command, so an absent brief must not be reported as a passing audit.",
+      "publicPart": "python scripts/plan.py audit-layout --input <dashboard>.json --out <dashboard>-layout.json per dashboard, plus the coverage entries in the deployment manifest.",
+      "docs": [
+        "references/context-intelligence.md"
+      ]
+    },
+    {
+      "id": "raw-transport-command",
+      "status": "library-only",
+      "request": "Run one bounded REST transaction with journal, Operation-Location polling and correlated failure evidence as a named command.",
+      "reason": "The sibling package registers a builder-api command for this. Here the same behavior ships as a library and as the general api verb.",
+      "publicPart": "runtime.transport.execute_transaction; python scripts/plan.py api.",
+      "docs": [
+        "references/plan-rest-api.md",
+        "references/runtime-guide.md"
+      ]
+    },
+    {
+      "id": "planning-rule-save-route",
+      "status": "no-public-route",
+      "request": "Save a Planning rule through the rules service.",
+      "reason": "The rules service is a workload surface. A rule is authored into the saved definition instead, so no separate rule-save receipt exists.",
+      "publicPart": "python scripts/plan.py construct-native rule, weighted-rule and new_rule produce the definition-part payload; api update publishes it.",
+      "docs": [
+        "references/measure-weighted-distribution.md",
+        "references/input-editability.md"
+      ]
+    },
+    {
+      "id": "powertable-readiness-inspect",
+      "status": "not-in-package",
+      "request": "Classify a PowerTable sheet as configured, blank or partially bound with one callable.",
+      "reason": "The sibling package has a powertable_readiness.inspect_native helper. Nothing equivalent ships here, so reporting configured-table completion stays a manual comparison of the source, column configuration and settings parts.",
+      "publicPart": "The numbered diagnosis in the deferred-connection guide, plus runtime.maintenance_shells.blank_powertable for an accepted blank sheet.",
+      "docs": [
+        "references/maintenance-deferred-connection.md"
+      ]
     }
   ],
   "documentationNotBundled": [
@@ -184,6 +226,7 @@
   ],
   "statusLegend": {
     "no-public-route": "Only a private workload or proxy surface can perform this. Report it as unavailable.",
-    "library-only": "A public route or constructor ships here, but no registered command exposes the phase. Name the callable or the command that does reach it."
+    "library-only": "A public route or constructor ships here, but no registered command exposes the phase. Name the callable or the command that does reach it.",
+    "not-in-package": "A sibling package exposes this command or helper; nothing equivalent ships here. Use the named publicPart, or report the capability as unavailable instead of implying the absent command ran."
   }
 }

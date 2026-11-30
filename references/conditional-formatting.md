@@ -7,7 +7,7 @@ This is not a general Charts or PowerTable formatting contract.
 
 ## New reports: put rules in the sheet spec
 
-`build`, `build_application`, and `provision` consume each sheet's
+`build` (through `runtime.planning_presentation.build_application`) and `provision` consume each sheet's
 `conditionalFormatting` list. `target` and `test` refer to that sheet's stable
 measure **keys**, including hidden helper measures. The builder resolves native
 IDs after constructing the measures. Do not use display labels or copy IDs from
@@ -39,6 +39,15 @@ while higher cost can be unfavorable. Blank values are excluded; equality uses
 `==`. The constructor accepts `>`, `<`, `>=`, `<=`, `==` and `!=`. The product
 also offers `<>`, which means between (a range) rather than not-equal, and
 `isBlank` and `isNotBlank`; copy rules that use those from the product. Choose `parent`, `child`, or `both` independently for rows and columns.
+The UI-derived seed leaves `highlightedRowMembers`, `highlightedColumnMembers` and `selectedColumnMeasures` null, so a rule applies to every member until the author names one; a rule copied from the product can carry a non-null selection instead.
+
+A rule also separates what it colors from what it tests: `highlightedMeasure` names
+the target, while `basedOn`/`basedOnMeasureName` and the condition's `basedOn` name the
+tested measure, which may be a hidden helper ID whose visible caption differs. Choose
+the tested measure by dependency: a row-oriented rule tests a row-dependent formula and
+member-filters the rows it resolves, and the same holds for a column rule. When the
+business wants every member evaluated, leave the selector at the full visual range
+instead of carrying a remembered subset of members.
 Do not put a background in `appearance` when existing input/forecast fills must
 remain. An icon-only flag uses `icon` and `iconColor` without `textColor`.
 

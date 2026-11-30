@@ -24,11 +24,32 @@ normalized only for schema checking; the authored native payload is unchanged.
 Treat `schema-conflict` or `schema-gap` as a deployment blocker. A passing
 schema report is still static evidence, not backend or UI acceptance.
 
+`runtime.authoring_flow` holds the base input contract, so a typed field the
+destination cannot represent is not silently written as a Number input: a changed
+input kind fails `check-import-contract` before the candidate is published. Create a
+Plan once; reconcile an uncertain write from a fresh export rather than resubmitting
+it, which is how a duplicate application is avoided. If a sandbox blocks the system
+temp directory, point `TEMP`/`TMP` at the task directory.
+
 Keep the original request with the candidate. Check that requested measures,
 inputs, formulas and conditional rules survived construction together. When
 editing a definition, start from a fresh complete export, keep unknown parts
 and existing identities, and inspect the scoped diff. Do not silently rebuild
 a smaller report when a requirement cannot be represented.
+
+Before any workspace write, confirm each item against the request rather than
+against the builder's exit status: every required input registration exists on
+its owning sheet, each formula reference resolves to a measure that sheet
+declares, every sheet binding points at the intended visual identity, each
+dashboard carries the geometry its visuals need, and the import-contract
+coverage report leaves no part unresolved.
+
+**Read a write back from saved identities.** Compare the export with the
+intended change, not with the draft directory. Keep native numeric identities
+as decimal strings; a re-encoded JSON number reads as a different ID. A field's
+placement says where a grid appears, while its source owner and measure say
+what formulas and bindings consume it, so check both and never infer either
+from sheet order. Neither check shows that stored values survived.
 
 **Public Fabric operations.** `api export` calls `getDefinition` for the
 selected workspace and Plan. `api create` takes a new name and complete

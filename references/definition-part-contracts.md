@@ -208,7 +208,11 @@ public properties schemas, so schema conformance is not a repair target.
 `connectedPlanning/infobridge.json` requires a `sources` array. The article and
 the published schema require at least one source, but the structure manifest
 records exports with an empty array, so keep an exported empty array rather
-than inventing a source. Each source requires `name` and `type`. Source codes are
+than inventing a source. A new graph declares `linkedQueries`, `queryGroups` and
+`sources` as empty arrays on the ConnectedPlanning/Infobridge 1.0.0 schema; that
+shape reports `schema-conflict` locally under the pinned schema even where the
+service accepts and returns it. Preserve an existing graph rather than replacing
+it. Each source requires `name` and `type`. Source codes are
 `PLANNING` 10, `APPEND` 20, `MERGE` 30, `CSV` 40, `JSON` 50, `XLSX` 60,
 `PARQUET` 70, `JOIN` 80, `ENCRYPTED_PARQUET` 170, `EDITABLE` 220 and
 `SQL_SOURCE` 230. Join queries use Inner 10, Left Outer 20, Right Outer 30 and
