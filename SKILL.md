@@ -67,7 +67,7 @@ Choose a reference directly; the list is a menu, not a reading sequence.
 | Add or check definition parts (writeback, inserted-row, scenario, row-template, approval, cube) | [Definition part layout](references/definition-part-layout.md), [part contracts](references/definition-part-contracts.md) |
 | Route a business request to a worked recipe | [Business authoring](references/adaptive-business-authoring.md), [five use-case recipes](references/five-usecase-recipes.md) |
 | Apply this skill's authoring baseline | [Application defaults](references/application-defaults.md), [Home layout fit](references/home-layout-fit.md), [report defaults](references/report-presentation-defaults.md), [native typography](references/native-typography.md) |
-| Keep a definition sound and repair consumers | [Planning integrity](references/planning-integrity.md), [consumer repair](references/consumer-repair.md), [filter context](references/context-intelligence.md) |
+| Keep a definition sound and repair consumers | [Planning integrity](references/planning-integrity.md), [consumer repair](references/consumer-repair.md), [filter context](references/context-intelligence.md), [workspace acceptance and layout](references/context-intelligence-part-02.md) |
 | Configure measures and embedded dashboards | [Planning measures](references/planning-measures.md), [presentation](references/planning-presentation.md) |
 | Build trees or cover dashboard visual types | [Visual type coverage](references/intelligence-visual-types.md) |
 | IBCS charts, pages and chart labels | [IBCS charts and dashboards](references/ibcs-charts.md), [Chart styling](references/chart-styling.md) |
