@@ -48,12 +48,14 @@ def native_page():
 
 
 class WorkflowServer:
-    def __init__(self, mutate_policy=False, create_lro=False, update_lro=False, lose_update=False):
+    def __init__(self, mutate_policy=False, create_lro=False, update_lro=False, lose_update=False,
+                 drop_home=False, fail_read=False):
         self.raw = {'definition.json': {'sheets': [], 'serverUnknownInitialization': {'retainMe': True}},
                     'planProperties.json': {'properties': {'serverUnknownDefault': 'retain-me'}}}
-        self.creates = self.updates = 0
+        self.creates = self.updates = self.reads = 0
         self.mutate_policy, self.create_lro = mutate_policy, create_lro
         self.update_lro, self.lose_update = update_lro, lose_update
+        self.drop_home, self.fail_read = drop_home, fail_read
         self.expired_create = self.expired_update = False
 
     def public(self, method, url, headers, body):
@@ -74,7 +76,14 @@ class WorkflowServer:
                 return {'status': 410, 'headers': {}, 'body': {'error': 'Expired operation'}}
             payload = {} if url.endswith('/result') else {'status': 'Succeeded'}
         elif url.endswith('/getDefinition'):
-            payload = pack(self.raw)
+            self.reads += 1
+            if self.fail_read:
+                raise OSError('Simulated saved-definition read failure')
+            raw = self.raw
+            if self.drop_home:
+                raw = copy.deepcopy(raw)
+                raw['planProperties.json']['properties'].pop('almHomeLayout', None)
+            payload = pack(raw)
         elif url.endswith('/updateDefinition'):
             self.updates += 1
             self.raw = unpack({'definition': loads(body.decode('utf-8'))['definition']})
@@ -242,7 +251,8 @@ class WorkflowRegressionTests(unittest.TestCase):
         result = self.run_workflow(server, self.directory / 'public-only')
         self.assertEqual(result['home']['visibility'], 'public-create')
         self.assertEqual(result['home']['content'], 'passed-in-definition')
-        self.assertEqual(result['home']['persistence'], 'not-read-back-in-create')
+        self.assertEqual(result['home']['persistence'], 'verified-in-saved-read')
+        self.assertGreaterEqual(server.reads, 1)
         self.assertEqual(result['phaseErrors'], [])
         self.assertTrue(result['originalScopeComplete'])
         self.assertEqual(result['dashboards'][0]['geometrySource'], 'public-create')
@@ -262,10 +272,37 @@ class WorkflowRegressionTests(unittest.TestCase):
             'rows': [{'blocks': ['intro']}, {'blocks': ['cards']}], 'roleId': 'finance-team', 'order': 2})
         self.assertEqual(result['home']['roleId'], 'finance-team')
         self.assertEqual(result['home']['content'], 'constructed-locally-not-published')
+        self.assertEqual(result['home']['persistence'], 'not-applicable')
+        self.assertEqual(server.reads, 0)
         self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-role-content'])
         self.assertFalse(result['originalScopeComplete'])
         self.assertIsNone(published_home(server.raw))
         self.assertTrue(server.raw['planProperties.json']['properties']['homeLayout']['show'])
+
+    def test_a_saved_plan_that_dropped_the_home_layout_is_reported(self):
+        server = WorkflowServer(drop_home=True)
+        directory = self.directory / 'home-lost'
+        result = self.run_workflow(server, directory)
+        self.assertEqual(result['home']['persistence'], 'not-in-saved-read')
+        self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-readback'])
+        self.assertIn('does not carry the authored', result['phaseErrors'][0]['error'])
+        self.assertFalse(result['originalScopeComplete'])
+        self.assertEqual(result['planId'], 'synthetic-plan')
+        # The read is evidence, never a licence to write again, and a retry re-reads the target.
+        retried = self.run_workflow(server, directory)
+        self.assertEqual((server.creates, server.updates), (1, 0))
+        self.assertEqual(retried['home']['persistence'], 'not-in-saved-read')
+        self.assertEqual(server.reads, 2)
+
+    def test_an_unreadable_saved_definition_is_recorded_as_a_phase_error(self):
+        server = WorkflowServer(fail_read=True)
+        result = self.run_workflow(server, self.directory / 'home-read-fails')
+        self.assertEqual(result['home']['persistence'], 'read-failed')
+        self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-readback'])
+        self.assertIn('read the saved definition', result['phaseErrors'][0]['error'])
+        self.assertFalse(result['originalScopeComplete'])
+        self.assertEqual((server.creates, server.updates), (1, 0))
+        self.assertEqual(result['planId'], 'synthetic-plan')
 
     def test_hidden_dashboard_is_rejected_before_create(self):
         from runtime.application_defaults import require_business_navigation

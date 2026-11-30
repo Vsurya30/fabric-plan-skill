@@ -18,6 +18,15 @@ audience: public
   `audit-definition raw.json --home home.json` reports that comparison as `everyoneHome`, so a Plan
   saved earlier is checkable without the construction object that produced it. The check covers the
   transferred content only, never rendered fit, stored values or calculations.
+- `provision` makes that read part of the create flow. After the Plan ID is known it issues one
+  public `getDefinition` export with a fresh journal label, so a retry re-reads the target instead of
+  replaying a cached response, and records the outcome as `home.persistence`:
+  `verified-in-saved-read`, `not-in-saved-read`, or `read-failed` when the definition could not be
+  read at all. The last two become a `home-readback` phase error, which keeps the Plan ID and the run
+  directory and marks the original scope incomplete. Nothing here writes to reconcile a read: the
+  create is not repeated, and an unconfirmed layout is reported, not repointed into another role. A
+  role-specific request has no published content to read, so its read is skipped and persistence is
+  `not-applicable`.
 - Home content now has to agree with itself. `check_application_defaults` refuses a definition whose
   placed Everyone layout differs from the layout under review, so an authored edit cannot reach the
   definition while the review grades a different document, and `provision` reports
@@ -37,10 +46,10 @@ audience: public
   defaults, adaptive authoring, saved-view, use-case recipe and context-intelligence guides, both
   command summaries, the authoring default policy and the capability gaps ledger now separate the
   Everyone layout, which publishes with the definition, from role-specific cards, order and priority,
-  which have no public route in this package. Create-time evidence says so plainly too: it records
-  placement in the submitted definition and marks persistence as not read back, because only a
-  definition read can show that the target accepted the transfer.
-- The runtime ratchet moves to 10,308 lines with that capability named above it; no module and no
+  which have no public route in this package. Create-time evidence separates the two claims too: the
+  record says the layout was placed in the submitted definition and, separately, whether a saved read
+  of the created Plan still carries it.
+- The runtime ratchet moves to 10,331 lines with the capabilities named above; no module and no
   subcommand was added.
 
 ### Not ported
@@ -48,5 +57,5 @@ audience: public
 - The upstream copy-an-existing-Plan route was declined deliberately: it begins with a blank Plan
   create, a rename and a per-item delete, and this package records Plan item lifecycle writes as
   plan-cli work. Its Home asset-identity rewrite had no route either, because the bundled Home assets
-  it repoints at are not published from here. What carried over is the placement rule, the readback
-  and the scope reporting.
+  it repoints at are not published from here. What carried over is the placement rule, both saved
+  reads and the scope reporting.

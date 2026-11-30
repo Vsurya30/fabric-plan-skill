@@ -53,7 +53,14 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # workflow separates published Everyone content from unpublished role-specific content (+5). No
 # module and no subcommand was added; audit-definition --home reaches the readback and the routing
 # catalog advertises the callables.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10308, "subcommands": 49}
+# +23 lines for the saved Home read inside the create flow: home_readback in runtime.workflow (+17) exports
+# the created Plan once through the public getDefinition route and compares what the target stored with the
+# layout that was authored for Everyone, because placement in the create request is not evidence of storage.
+# The +1 import is the fresh journal label that makes a retry a new read, and the +5 in provision record the
+# outcome as home.persistence plus a home-readback phase error: a read that cannot be made is a finding,
+# never a write or a second Plan. No module, subcommand or route was added; audit-definition --home stays the
+# standalone check for any export reviewed on its own.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10331, "subcommands": 49}
 
 
 def cli_subcommands():

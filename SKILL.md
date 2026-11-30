@@ -39,7 +39,7 @@ A live command reads its token from the environment variable named by the destin
 
 ## Choose the scope before building
 
-- **New Plan:** build from current model metadata and the business spec. Home is publicly visible and the authored Everyone Home layout travels in the definition the public create publishes, so confirm it from a saved read; role-specific Home content can be prepared locally but never published. This package's own completeness baseline applies, with no switch to decline it.
+- **New Plan:** build from current model metadata and the business spec. Home is publicly visible: the authored Everyone Home layout travels in the definition the public create publishes and the create flow confirms it from a saved read. Role-specific Home content can be prepared locally but never published. This package's own completeness baseline applies, with no switch to decline it.
 - **Extension or repair:** patch a fresh, complete export of the named Plan rather than rebuilding it from the model, and preserve everything outside the requested change and its dependencies. Stop when required retention cannot be verified.
 - **Inspection or design:** do not mutate the workspace, and distinguish a proposed change from a saved or verified one. A request only to inspect or summarize a saved Plan belongs to plan-cli.
 

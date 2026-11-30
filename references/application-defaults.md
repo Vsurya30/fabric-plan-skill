@@ -151,8 +151,9 @@ Construction guards always apply. When validation is requested:
 - Run the relevant offline regressions for defaults, source identity and formatting.
 - Export the saved definition and check `planProperties.properties.homeLayout.show`
   and the enabled Everyone layout in `almHomeLayout.roles`
-  (`audit-definition raw.json --home home.json`). Role-specific Home content has no public
-  readback; report it as not published.
+  (`audit-definition raw.json --home home.json`). `provision` already records its own read as
+  `home.persistence`, so a later export is a re-check rather than the first confirmation.
+  Role-specific Home content has no public readback; report it as not published.
 - Check rich descriptions, source-role colors, dashboard component coverage,
   page-local embed geometry, and exact PowerBI/Visual/InfoBridge field identities.
 - Check rendering/navigation in an authorized browser when available. Never work

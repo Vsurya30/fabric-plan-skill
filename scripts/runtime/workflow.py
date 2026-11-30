@@ -4,11 +4,12 @@ Unsupported requested features are recorded and isolated before compiling the
 supported subset. They do not prevent independent application work.
 """
 from pathlib import Path
-from .codec import load,save,sha,dumps,pack
+from uuid import uuid4
+from .codec import load,save,sha,dumps,pack,unpack
 from .transport import Client,plan_operation
 from .validate import validate_plan,require_public_schema_acceptance
 from .surfaces import home_item,home_layout
-from .home_fit import EVERYONE, home_content_matches, readable_home_layout
+from .home_fit import EVERYONE, home_content_matches, readable_home_layout, require_published_home
 
 SUPPORTED={'planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
            'planning.pivots','planning.conditional-edit-policy','planning.dimension-id-mapping','planning.filter-context',
@@ -57,8 +58,25 @@ def home_delivery(authored):
     return {'visibility':'public-create', 'show':authored['raw']['planProperties.json']['properties']['homeLayout']['show'],
             'roleId':authored['homeSpec']['roleId'],
             'content':'passed-in-definition' if published else 'constructed-locally-not-published',
-            'persistence':'not-read-back-in-create',
+            'persistence':'pending-saved-read' if published else 'not-applicable',
             'gap':None if published else 'Role-specific Home content and priority cannot be published through the documented public Plan transport.'}
+
+def home_readback(client,workspace,plan,authored):
+    """Read the created definition back, because placement in the create request is not storage.
+
+    A fresh journal label makes a retry a new read instead of a replay, and a read that cannot be
+    made is returned as a finding: this flow never writes to reconcile what it could only observe.
+    """
+    try:
+        saved=plan_operation(client,workspace,'export',plan,label='home-readback-'+uuid4().hex)
+        raw=unpack(saved['body'])
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError,AttributeError) as error:
+        return 'read-failed','Home readback could not read the saved definition of '+plan+': '+str(error)
+    try:
+        require_published_home(authored['home'],raw,plan)
+    except ValueError as error:
+        return 'not-in-saved-read',str(error)
+    return 'verified-in-saved-read',None
 
 def provision(config,model,spec,run):
     from .scope import prepare_scope
@@ -116,7 +134,12 @@ def provision(config,model,spec,run):
     from .public_alignment import check_placements
     dashboards=[check_placements(authored['raw'], d) for d in authored.get('dashboardIdentities', [])]
     home=home_delivery(authored)
-    phase_errors=[] if home['gap'] is None else [{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
+    if home['gap'] is not None:
+        phase_errors=[{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
+    else:
+        # One public read after the create: the target, not the create request, decides what is stored.
+        home['persistence'],error=home_readback(client,config['workspaceId'],plan,authored)
+        phase_errors=[] if error is None else [{'phase':'home-readback','status':'unverified','error':error}]
     defaults=require_delivery_phases(authored,home_visible=home['show'],dashboard_geometry=[d['sheetGuid'] for d in dashboards],
         dashboard_visibility=[s['recordGuid'] for s in authored['raw']['definition.json']['sheets'] if s['sheetType']=='REPORTING' and not s['isHidden']])
     evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),
