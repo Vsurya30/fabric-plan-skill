@@ -63,6 +63,13 @@ authored embed placement there is content that must survive the write. Passing m
 authored fields survived, not that formulas evaluate, stored values persist or
 geometry is correct.
 
+**Compare a saved dashboard with the geometry that was reviewed.** Placement is separate from field
+survival: `runtime.public_alignment.capture_geometry` records, per page, the matrix each embed
+resolves to, each placement entry and tile rectangle, and the canvas, keyed by identity.
+`provision` and `audit-definition --capture-intent` write it as `dashboard-intent.json`; the same
+command with `--intent` compares a later export through `runtime.public_alignment.audit_geometry`,
+reporting moved, added, removed or reparented visuals and canvas drift from a separate reviewed read.
+
 **Public Fabric operations.** `api export` calls `getDefinition` for the
 selected workspace and Plan. `api create` takes a new name and complete
 definition; `api update` targets an existing Plan with `updateDefinition`.

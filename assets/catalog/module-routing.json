@@ -443,6 +443,17 @@
         "runtime.authoring_flow.verify_authored"
       ]
     },
+    "audit-definition": {
+      "phase": "local",
+      "description": "Audit a decoded definition to findings; --capture-intent records the reviewed dashboard geometry and --intent compares a saved export with it.",
+      "inputs": "Decoded raw definition. Comparing also needs a dashboard intent captured from an approved build or a reviewed healthy export.",
+      "command": "python scripts/plan.py audit-definition export.json --out audit.json --intent draft/dashboard-intent.json",
+      "symbols": [
+        "runtime.definition_audit.audit_definition",
+        "runtime.public_alignment.capture_geometry",
+        "runtime.public_alignment.audit_geometry"
+      ]
+    },
     "anchor-construct": {
       "phase": "local",
       "description": "Attach an anchor at the decision grain.",
@@ -852,6 +863,7 @@
         "build",
         "decode",
         "check-import-contract",
+        "audit-definition",
         "export",
         "create",
         "update"

@@ -61,7 +61,7 @@ def build_parser():
     d=sp.add_parser('decode',help='Unpack a definition envelope into its parts and recorded hashes; local files'); d.add_argument('envelope'); d.add_argument('--out',required=True)
     e=sp.add_parser('encode',help='Pack a raw definition into an envelope after the stored-value check'); e.add_argument('raw'); e.add_argument('--out',required=True)
     a=sp.add_parser('audit-layout',help='Report dashboard tile overlaps and gaps from a saved layout response'); a.add_argument('response'); a.add_argument('--gap',type=float,default=0)
-    da=sp.add_parser('audit-definition',help='Audit a raw definition to a findings file; runtime behavior is verified separately'); da.add_argument('raw'); da.add_argument('--out',required=True)
+    da=sp.add_parser('audit-definition',help='Audit a raw definition to a findings file; runtime behavior is verified separately'); da.add_argument('raw'); da.add_argument('--out',required=True); da.add_argument('--capture-intent'); da.add_argument('--intent')
     r=sp.add_parser('reference',help='Print a bundled reference guide, its heading list, or one heading section'); r.add_argument('name'); r.add_argument('--heading'); r.add_argument('--list',action='store_true')
     t=sp.add_parser('test',help='Run the unittest suite in a separate process; nothing ships live calls there')
     fre=sp.add_parser('forecast-repair',help='Prepare a scoped ALM update from a working reference sheet')
@@ -260,7 +260,17 @@ def main():
         print(audit(load(args.response),gap=args.gap))
     elif args.cmd=='audit-definition':
         from runtime.definition_audit import audit_definition
-        save(args.out,audit_definition(load(args.raw)));print('Saved definition audit; runtime behavior remains separate.')
+        from runtime.public_alignment import audit_geometry,capture_geometry
+        if args.intent and args.capture_intent:
+            raise ValueError('GEOMETRY: capture and compare are separate reads; a reviewed baseline cannot audit the definition it came from')
+        raw=load(args.raw);report=audit_definition(raw)
+        if args.capture_intent:
+            save(args.capture_intent,capture_geometry(raw))
+            print('Reviewed dashboard geometry recorded; compare a later export against it.')
+        if args.intent:
+            report['dashboardGeometry']=audit_geometry(raw,load(args.intent))
+            print('Saved dashboard geometry compared with the reviewed intent.')
+        save(args.out,report);print('Saved definition audit; runtime behavior remains separate.')
     elif args.cmd=='reference':
         name=safe_path(args.name)
         references=(ROOT.parent/'references').resolve(); path=(references/name).resolve()

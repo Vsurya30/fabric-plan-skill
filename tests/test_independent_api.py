@@ -19,6 +19,7 @@ from runtime.codec import load, loads, pack, unpack
 from runtime.identity import Registry
 from runtime.layout import audit
 from runtime.pivots import compile_pivots
+from runtime.public_alignment import audit_geometry
 from runtime.transport import Client
 from runtime.workflow import preflight, provision
 
@@ -241,6 +242,9 @@ class WorkflowRegressionTests(unittest.TestCase):
         self.assertEqual(result['phaseErrors'][0]['status'], 'unsupported')
         self.assertFalse(result['originalScopeComplete'])
         self.assertEqual(result['dashboards'][0]['geometrySource'], 'public-create')
+        self.assertEqual(result['dashboardIntent'], 'dashboard-intent.json')
+        intent = load(self.directory / 'public-only' / 'dashboard-intent.json')
+        self.assertEqual(audit_geometry(server.raw, intent)['status'], 'passed')
 
     def test_hidden_dashboard_is_rejected_before_create(self):
         from runtime.application_defaults import require_business_navigation

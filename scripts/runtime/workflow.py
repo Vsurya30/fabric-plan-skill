@@ -91,6 +91,10 @@ def provision(config,model,spec,run):
     from .authoring_flow import require_authored_flow
     require_authored_flow(authored,spec)
     client=Client(config['apiBase'],config['tokenEnvironment'],config.get('allowedHosts'),run/'public-api')
+    # acceptance.json only summarizes the create-time rectangles, so record what this run reviewed:
+    # without it, a later export has no baseline that was not derived from itself.
+    from .public_alignment import capture_geometry
+    save(run/'dashboard-intent.json',capture_geometry(authored['raw']))
     receipt=run/'created-plan.json'
     # Run folders from the removed blank-create flow carry no created-plan.json receipt;
     # resuming one here would create a second Plan, so refuse instead.
@@ -110,7 +114,8 @@ def provision(config,model,spec,run):
     phase_errors=[{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
     defaults=require_delivery_phases(authored,home_visible=home['show'],dashboard_geometry=[d['sheetGuid'] for d in dashboards],
         dashboard_visibility=[s['recordGuid'] for s in authored['raw']['definition.json']['sheets'] if s['sheetType']=='REPORTING' and not s['isHidden']])
-    evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),'visibilitySource':'public-create',
+    evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),
+        'visibilitySource':'public-create','dashboardIntent':'dashboard-intent.json',
         'home':home,'dashboards':dashboards,'calculation':'not-tested','inputEdits':'not-tested','connectedPropagation':'not-tested','rendering':'not-tested',
         'completion':'Supported application saved; evaluate retained scope and runtime checks separately',
         'coverage':scope['coverage'],'originalScopeComplete':scope['completeOriginalScope'] and not phase_errors,'phaseErrors':phase_errors}

@@ -36,7 +36,11 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # the generic authored-meaning check the per-surface auditors deliberately leave out, with decimal
 # comparison so an exact-number export matches an authored float. No module and no subcommand was
 # added; check-import-contract --readback reaches the callable and the routing catalog advertises it.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10074, "subcommands": 49}
+# +146 lines for saved dashboard geometry readback in runtime.public_alignment: capture_geometry and
+# audit_geometry compare a saved export with the placement a run reviewed, which no create-time check
+# can do once the construction object is gone. No module and no subcommand was added; provision writes
+# the baseline, audit-definition reaches both callables and the routing catalog advertises them.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10220, "subcommands": 49}
 
 
 def cli_subcommands():
