@@ -4,11 +4,11 @@ Unsupported requested features are recorded and isolated before compiling the
 supported subset. They do not prevent independent application work.
 """
 from pathlib import Path
-from .codec import load,save,sha,dumps,pack
-from .transport import Client,plan_operation
+from .codec import load,save,sha,dumps,pack,unpack
+from .transport import Client,plan_operation,fresh_export
 from .validate import validate_plan,require_public_schema_acceptance
 from .surfaces import home_item,home_layout
-from .home_fit import readable_home_layout
+from .home_fit import EVERYONE, home_content_matches, readable_home_layout, require_published_home
 
 SUPPORTED={'planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
            'planning.pivots','planning.conditional-edit-policy','planning.dimension-id-mapping','planning.filter-context',
@@ -35,7 +35,7 @@ def preflight(spec):
         h=spec['home'];order=h.get('order',1)
         if isinstance(order,bool) or not isinstance(order,int) or order<0: raise ValueError('Invalid Home priority')
         if not isinstance(h.get('show',True),bool): raise ValueError('Home visibility must be Boolean')
-        if not isinstance(h.get('roleId','__everyone__'),str) or not h.get('roleId','__everyone__'): raise ValueError('Home role identity required')
+        if not isinstance(h.get('roleId',EVERYONE),str) or not h.get('roleId',EVERYONE): raise ValueError('Home role identity required')
         if any(b['type'] not in ('text','preview-cards') for b in spec['home']['blocks']):
             raise ValueError('API_CONSTRUCTION_GAP: Home uploaded assets/advanced nodes')
     return {'status':'passed-construction-subset','runtimeAcceptance':'separate'}
@@ -51,9 +51,29 @@ def compile_home(spec):
     return readable_home_layout(items,rows,content_width_px=spec.get('contentWidthPx'))
 
 def home_delivery(authored):
+    # The definition itself decides: an Everyone layout placed by build is published content,
+    # while a role or priority outside the public transfer stays local.
+    published=home_content_matches(authored['raw'],authored.get('home'))
     return {'visibility':'public-create', 'show':authored['raw']['planProperties.json']['properties']['homeLayout']['show'],
-            'roleId':authored['homeSpec']['roleId'], 'content':'constructed-locally-not-published',
-            'gap':'Role-specific Home content and priority cannot be published through the documented public Plan transport.'}
+            'roleId':authored['homeSpec']['roleId'],
+            'content':'passed-in-definition' if published else 'constructed-locally-not-published',
+            'gap':None if published else 'Role-specific Home content and priority cannot be published through the documented public Plan transport.'}
+
+def home_readback(client,workspace,plan,authored):
+    """Read the created definition back, because placement in the create request is not storage.
+
+    The saved read is the only evidence the target kept the layout, and it stays observational: a
+    read that cannot be made is returned as a finding, never reconciled with another write.
+    """
+    try:
+        raw=unpack(fresh_export(client,workspace,plan,'home-readback')['body'])
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError,AttributeError) as error:
+        return 'read-failed','Home readback could not read the saved definition of '+plan+': '+str(error)
+    try:
+        require_published_home(authored['home'],raw,plan)
+    except ValueError as error:
+        return 'not-in-saved-read',str(error)
+    return 'present-in-saved-read',None
 
 def provision(config,model,spec,run):
     from .scope import prepare_scope
@@ -96,6 +116,10 @@ def provision(config,model,spec,run):
     # resuming one here would create a second Plan, so refuse instead.
     if (run/'public-api/create-blank.intent.json').exists() or (run/'initial-update.json').exists():
         raise ValueError('This run began with a blank-create deployment. Resume it with its original package.')
+    # acceptance.json only summarizes the create-time rectangles, so record what this run reviewed:
+    # without it, a later export has no baseline that was not derived from itself.
+    from .public_alignment import capture_geometry
+    save(run/'dashboard-intent.json',capture_geometry(authored['raw']))
     if receipt.exists():
         created=load(receipt)
     else:
@@ -107,10 +131,21 @@ def provision(config,model,spec,run):
     from .public_alignment import check_placements
     dashboards=[check_placements(authored['raw'], d) for d in authored.get('dashboardIdentities', [])]
     home=home_delivery(authored)
-    phase_errors=[{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
+    if home['gap'] is not None:
+        home['persistence']='not-applicable'
+        phase_errors=[{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
+    else:
+        # One public read after the create: the target, not the create request, decides what is stored.
+        home['persistence'],error=home_readback(client,config['workspaceId'],plan,authored)
+        if error is None: phase_errors=[]
+        else:
+            # A read that observed the layout missing is a failure; a read that could not be made is only unverified.
+            phase_errors=[{'phase':'home-readback','status':'failed' if home['persistence']=='not-in-saved-read' else 'unverified',
+                'error':error.rstrip('. ')+'; the Plan ID and run directory stay usable: the same command re-reads without creating a second Plan.'}]
     defaults=require_delivery_phases(authored,home_visible=home['show'],dashboard_geometry=[d['sheetGuid'] for d in dashboards],
         dashboard_visibility=[s['recordGuid'] for s in authored['raw']['definition.json']['sheets'] if s['sheetType']=='REPORTING' and not s['isHidden']])
-    evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),'visibilitySource':'public-create',
+    evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),
+        'visibilitySource':'public-create','dashboardIntent':'dashboard-intent.json',
         'home':home,'dashboards':dashboards,'calculation':'not-tested','inputEdits':'not-tested','connectedPropagation':'not-tested','rendering':'not-tested',
         'completion':'Supported application saved; evaluate retained scope and runtime checks separately',
         'coverage':scope['coverage'],'originalScopeComplete':scope['completeOriginalScope'] and not phase_errors,'phaseErrors':phase_errors}

@@ -28,7 +28,43 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # Blank create, rename and delete were removed from plan_operation, and the AI-schema chart
 # styling channel from chart_styling: plan-cli owns those item lifecycle writes in
 # skills-for-fabric, and chart styling keeps only the switch-free data-label channel.
-RUNTIME_CEILINGS = {"modules": 72, "lines": 9766, "subcommands": 49}
+# +3 modules for the restored blend capability: runtime.blend, runtime.attribute_formulas and
+# runtime.formula_intent. construct writes attribute columns, discover reports a matched formula
+# pattern, and construct-native builds the four mapping kinds; planning_blend returns the blend
+# part and its assignment for the composition the blend guide describes.
+# +76 lines for saved-export readback in runtime.authoring_flow: contains and verify_authored give
+# the generic authored-meaning check the per-surface auditors deliberately leave out, with decimal
+# comparison so an exact-number export matches an authored float. No module and no subcommand was
+# added; check-import-contract --readback reaches the callable and the routing catalog advertises it.
+# +162 lines for saved dashboard geometry readback: capture_geometry and audit_geometry in
+# runtime.public_alignment (+141) compare a saved export with the placement a run reviewed, which no
+# create-time check can do once the construction object is gone, and provision writes that baseline
+# (+5 in runtime.workflow). The remaining +16 make the comparison survive a recorded file: coordinates
+# canonicalize to Decimal so a saved-then-reloaded baseline still matches, a page with two declared
+# owners is refused rather than resolved by sheet order, and non-finite or collapsed rectangles become
+# findings. No module and no subcommand was added; audit-definition reaches both callables and the
+# routing catalog advertises them.
+# +72 lines for the public Everyone Home transfer: place_home, published_home, home_content_matches
+# and require_published_home in runtime.home_fit (+57) write the authored layout into
+# almHomeLayout.roles and read it back, because the public definition carries that content and no
+# create-time check could otherwise confirm it survived. build_application places it (+2),
+# validate normalizes both object-form Home fields the pinned schema types as strings (+3),
+# application_defaults refuses a placed layout that no longer matches the authored one (+5) and
+# workflow separates published Everyone content from unpublished role-specific content (+5). No
+# module and no subcommand was added; audit-definition --home reaches the readback and the routing
+# catalog advertises the callables.
+# +39 lines for the saved Home read inside the create flow. home_readback in runtime.workflow (+25, including
+# the branch that records the outcome) exports the created Plan once through the public getDefinition route
+# and compares what the target stored with the layout that was authored for Everyone, because placement in
+# the create request is not evidence of storage. acceptance.json's home.persistence then reads
+# present-in-saved-read, not-in-saved-read, read-failed, or not-applicable for a role-specific request that
+# has nothing published to read, and the finding carries the resumable path. runtime.transport gains
+# fresh_export (+3), the one-label-per-attempt shape its update baseline already used, so a retry re-reads
+# the target instead of replaying a cached response. runtime.home_fit gains a value-form comparison (+11):
+# a saved export decodes exact numbers as Decimal while an authored or --home layout holds floats, and
+# reporting a layout the target kept as one it lost is worse than the number-form difference it replaces.
+# No module, subcommand or route was added; audit-definition --home stays the standalone check of any export.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10347, "subcommands": 49}
 
 
 def cli_subcommands():
@@ -154,6 +190,18 @@ class PackagePolicyTests(unittest.TestCase):
         # skills-for-fabric layout: references/ holds markdown only; data lives in assets/.
         self.assertEqual([p.name for p in (ROOT / "references").iterdir() if p.suffix != ".md"], [])
         self.assertTrue((ROOT / "assets/preservation-manifest.json").is_file())
+
+    def test_skill_markdown_stays_within_its_load_budget(self):
+        # SKILL.md loads on every use of the skill, so it carries decisions, not procedures.
+        # The floor is structural: the one-hop rule links every guide in references/ and the
+        # enterprise gate pins the Must/Prefer/Avoid and Examples headings plus the
+        # write-boundary wording. Grow this ceiling only in a pull request that says which
+        # decision needed the room; procedures belong in the guide that owns them.
+        limit = json.loads((ROOT / "package-manifest.json").read_text())["limits"][
+            "skill_markdown_max_bytes"
+        ]
+        size = (ROOT / "SKILL.md").stat().st_size
+        self.assertLessEqual(size, limit)
 
     def test_request_examples_use_deterministic_synthetic_id_ranges(self):
         examples = [

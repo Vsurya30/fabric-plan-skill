@@ -40,7 +40,7 @@ Top level:
 | `definition.json` | Required | Semantic-model reference and the sheet registry |
 | `planProperties.json` | Required | Plan-wide UI and behavior settings: theme, workload mode panes, filter assignments |
 | `.platform` | Listed as required; returned by exports | Fabric Git metadata: item type, display name, logical ID |
-| `connectedPlanning/infobridge.json` | When Connected Planning is used | Sources, query pipeline and writeback destinations |
+| `connectedPlanning/infobridge.json` | When Connected Planning is used | Sources, query pipeline and writeback destinations. Upstream places it last in `definition.parts`; nothing in this runtime depends on that position |
 | `cube/cube.json` | When cube-based writeback is used | Cube partitions, measures and input-column mappings |
 
 The bundled builder does not author `.platform`. In an update of an exported

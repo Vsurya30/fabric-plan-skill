@@ -31,7 +31,7 @@ class RequiredDefaultsTests(unittest.TestCase):
     def test_all_four_defaults_built_without_optional_flags(self):
         b=self.build();r=check_application_defaults(b['raw'],b['home'])
         self.assertTrue(b['raw']['planProperties.json']['properties']['homeLayout']['show'])
-        self.assertEqual(r['richPlanningHeaders'],r['planningOwners']);self.assertEqual(r['homeContent'],'passed')
+        self.assertEqual(r['richPlanningHeaders'],r['planningOwners']);self.assertEqual(r['homeContent'],'passed-in-definition')
         self.assertTrue({'text','preview-cards'}<={i['type'] for i in b['home']['items']})
 
     def test_business_navigation_hides_owners_but_preserves_embedded_identity(self):
@@ -79,8 +79,11 @@ class RequiredDefaultsTests(unittest.TestCase):
                 vs['formatConfig']['measure'][mid].append({'format':{'4':'Calibri'},'order':9999})
             elif level=='header':vs['chartCustomTitle']['customTitle']['elements'][0]['content']='<p style="font-family:Calibri;">Same business title</p>'
             else:
-                item=next(i for i in b['home']['items'] if i['type']=='text')
-                item['instanceState']['text']['title']=item['instanceState']['text']['title'].replace('font-family: Arial','font-family: Calibri')
+                from runtime.home_fit import published_home
+                # A real override reaches the definition too, so the placed layout matches the reviewed one.
+                for layout in (b['home'], published_home(b['raw'])):
+                    item=next(i for i in layout['items'] if i['type']=='text')
+                    item['instanceState']['text']['title']=item['instanceState']['text']['title'].replace('font-family: Arial','font-family: Calibri')
             with self.subTest(level=level),self.assertRaisesRegex(ValueError,'Arial'):check_application_defaults(b['raw'],b['home'])
 
     def test_component_only_construction_is_never_application_complete(self):

@@ -46,7 +46,11 @@ Property `13` is scaling. **`auto` is different from `autoFixed`.** In that same
 export, global `numberFormatting` remains `formatType: "default"` and
 `scalingFactor: "autoFixed"`; the per-measure operations implement the selected
 menu option. Do not change the global mode, use the display label `Auto` as a
-wire value, or set a fixed `1000000` divisor by default.
+wire value, or set a fixed `1000000` divisor by default. The bundled helper writes
+only the per-measure `auto` token: this package has no evidence for an
+`autoLocaleNumberFormat` member and authors no explicit fixed billion scaling value,
+so a saved report that already carries either keeps its own value untouched rather than
+being normalized.
 
 Use `runtime.display_defaults.auto_number_formatting(state, numeric_ids)` after
 numeric measure registration. It assigns monotonically increasing format orders,

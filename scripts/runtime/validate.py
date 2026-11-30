@@ -331,9 +331,12 @@ def public_schema_view(path,obj):
                 if not visual.get('isEmbedded') and visual.get('visualType') in reporting_types:
                     visual['visualType']='PLANNING';normalized=True
         if normalized:extensions.append('Reporting visual types are native Plan extensions absent from the pinned public schema')
-    if path=='planProperties.json' and value.get('properties',{}).get('homeLayout')=={'show':True}:
-        value['properties']['homeLayout']=''
-        extensions.append('Native object homeLayout replaces the historical public string format')
+    properties=value.get('properties',{}) if path=='planProperties.json' else {}
+    for field in ('homeLayout','almHomeLayout'):
+        # Both Home fields are string-typed in the pinned historical schema; the service takes objects.
+        if isinstance(properties.get(field),dict):
+            properties[field]=''
+            extensions.append('Native object '+field+' replaces the historical public string format')
     theme=value.get('properties',{}).get('theme') if path=='planProperties.json' else None
     if isinstance(theme,dict) and {'id','appliedThemes'}&set(theme):
         # Exports carry the theme id and the per-sheet applied-theme map; import rewires its keys.

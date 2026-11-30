@@ -10,10 +10,6 @@ Every dashboard also keeps the mandatory baseline in the application defaults gu
 - [Observed persistence contract](#observed-persistence-contract)
 - [Build an Intelligence workspace, not only an embedded table](#build-an-intelligence-workspace-not-only-an-embedded-table)
 - [Composition and geometry](#composition-and-geometry)
-- [Acceptance and graceful degradation](#acceptance-and-graceful-degradation)
-- [Filters, KPI stores and query identity](#filters-kpi-stores-and-query-identity)
-- [Presentation, source binding and Home](#presentation-source-binding-and-home)
-- [Fit a layout to a Reading viewport](#fit-a-layout-to-a-reading-viewport)
 
 ## Business meaning first
 
@@ -105,7 +101,7 @@ Default native interactions are retained (`visualInteractions: {}`). Do not inve
 
 ## Composition and geometry
 
-The normal spec supports a top-level `dashboards` list referencing source owners by this run's sheet names. See `assets/fixtures/context-dashboard-model.json` and `assets/fixtures/context-dashboard-spec.json` for a complete offline example. Use:
+The normal spec supports a top-level `dashboards` list referencing source owners by this run's sheet names. `construct.build` composes each owner first and hands `intelligence.dashboard` that owner's own record, including the `isContextDimension` entries read back from its `superFilterAssignments`, so slicer and Context source metadata never comes from an older reference export, a cached catalog or a bare field key. See `assets/fixtures/context-dashboard-model.json` and `assets/fixtures/context-dashboard-spec.json` for a complete offline example. Use:
 
 ```text
 python scripts/plan.py build --model assets/fixtures/context-dashboard-model.json --spec assets/fixtures/context-dashboard-spec.json --out trial/context-dashboard
@@ -113,55 +109,7 @@ python scripts/plan.py build --model assets/fixtures/context-dashboard-model.jso
 
 When layout is unspecified, use a full-width header, a left rail with vertical page navigation above the slicers, and a wide matrix above a balanced chart row. KPI cards form rows above the matrix when present. The compiler uses a 1920-unit default width, 24-unit outer margins and 16-unit gutters. It sizes navigation for the page count, divides available filter height across the rail, and aligns the last filter with the bottom of the chart area. Odd final rows fill the available width. For an explicit design, pass dashboard.layout as a pixel layout with width, height and rectangles keyed by header, navigator, note, grid, slicer:0, card:0, chart:0 and subsequent indices as applicable. Use the stacked preset for the former full-width lower matrix. The builder checks bounds and separation before import.
 
-The public create carries the canvas, direct visual rectangles and embedded matrix declarations. Each dashboard stores its matrix rectangle under sheet.properties.reactiveVisualProperties[]. The outer visualId and inner properties.originEntityId are report-local numeric strings. The inner properties also contain position and dimension. The source visual GUID remains in the embed declaration. In fresh builds the runtime derives both local IDs from the generated declaration sequence. For existing Plans, use the destination’s saved mapping. Reuse the same source pair on pages sharing a matrix and calculate each rectangle in its own canvas coordinates.
+The public create carries the canvas, direct visual rectangles and embedded matrix declarations. Each dashboard stores its matrix rectangle under sheet.properties.reactiveVisualProperties[]. The outer visualId and inner properties.originEntityId are report-local numeric strings. The inner properties also contain position and dimension. The source visual GUID remains in the embed declaration. In fresh builds the runtime derives both local IDs from the generated declaration sequence. For existing Plans, use the destination’s saved mapping. Reuse the same source pair on pages sharing a matrix and calculate each rectangle in its own canvas coordinates. Prove embed-identity stability by exporting the saved Plan, reloading that export and re-importing it: the page-local pair must survive unchanged.
 
-## Acceptance and graceful degradation
-
-- Before create: validate semantic fields/member values; Context off axes; input-binding consistency; same-table ID descriptors; native visual source roles; typed single/range filters; fresh identities; no stale hashes; geometry and required modules.
-- After import: export/poll/read back Context on the **owner**, both mirrors, selected members, bindings, dashboard direct visual types, active card state and embedded owner reference. Compare the exported page-local embedded placement with the requested rectangle.
-- Behavior is a separate gate: Context switch/input retention, ordinary slicer selection/clear, KPI query refresh and lock/security checks. API/property persistence or schema checks alone do not establish these outcomes. Remain API-only; do not introduce UI steps or ask the user to hand-fix JSON.
-- The fresh reference export confirms saved native shapes; generated constructors have offline tests and mocked API transactions. Newly generated visual initialization, rendering and dynamic propagation still require destination acceptance. The bundled public schema currently omits some observed Intelligence declaration enums and disagrees with the native `Edit` input enum; preserve the native evidence and record schema conflicts rather than falsely claiming all schemas pass.
-- If an optional KPI/slicer cannot bind, omit that visual with a coverage entry and relayout the rest. If Context cannot be built safely, do not silently turn it into Scenario rows or unbound editable data. Retain independent sheets and report the affected scope. A page with missing controls is a partial workspace, not equivalent to the requested rich dashboard.
-
-The constructors need no source repositories, old artifacts, cached filter hashes or manual JSON repair.
-
-## Filters, KPI stores and query identity
-
-Follow the consumer repair guide for complete KPI stores, the uppercase `RIGHT` filter-pane position and the rule that native input-record row IDs are never query output-column IDs. It also covers semantic-model and workspace intake and generic FabricSql OAuth connection selection. A definition readback is not proof of rendering or financial propagation.
-
-## Presentation, source binding and Home
-
-- Read the planning presentation guide. Normal application builds require rich
-  Intelligence dashboards above their embedded Planning grids. `present-planning`
-  writes the complete native TEXT header and semantic measure palette; build and
-  provision apply these new-application defaults, and
-  `check-application-presentation` checks coverage offline. An explicit request
-  to skip runtime validation still takes precedence.
-- Read the measure source bindings guide before assigning or replacing measures.
-  `resolve-measure-binding` constructs exact PowerBI, Visual and InfoBridge
-  identities with typed metadata. Native companion records are not sheet outputs.
-  Reconcile ordinary filter cards with changed chart assignments; captions alone
-  do not identify a source.
-- Home is mandatory alongside rich Planning headers, measure colors and embedded
-  Intelligence dashboards. Read the application defaults guide and run
-  `check-application-defaults`. Home visibility is published in the definition;
-  role-specific Home content is prepared locally only. Do not silently downgrade a
-  complete application to grids or dashboards without its landing page.
-
-## Fit a layout to a Reading viewport
-
-Measure the drawable area between the open panes and toolbars at fit-to-width. Set `dashboard.viewport` to an object such as `{"width": 1600, "height": 1000}`. For the default layout the builder uses this aspect ratio and reserves enough space for the page count, slicers and matrix. The stacked preset can grow its bottom matrix. Content that needs more space keeps its height.
-
-For a custom pixel layout, add `fitColumns` alongside the existing `width`, `height` and `rectangles`. The initial height represents the minimum design height when fitting is enabled. For example, a left rail with three filters and a main column with a matrix above two charts could declare:
-
-```json
-{
-  "bottomMargin": 24,
-  "fitColumns": [
-    {"rows": ["slicer:0", "slicer:1", "slicer:2"], "weights": [1, 1, 2]},
-    {"rows": ["grid", ["chart:0", "chart:1"]], "weights": [2, 1]}
-  ]
-}
-```
-
-List each column from top to bottom. Group adjacent visuals that share a top and height into one row. Weights distribute **additional** height. Equal weights add equal height, so start comparable charts at equal heights. A zero weight keeps a row at its authored height as earlier rows expand. Headers and navigation above a stack can stay at their original coordinates. Declare every column that should reach the common bottom margin. Horizontal positions, existing gutters, and source identities are preserved. With a fixed custom layout, omit `fitColumns` to retain the supplied dimensions. Use separate target layouts for materially different Reading viewports when one saved arrangement cannot serve both.
+Acceptance checks, presentation, source binding, Home and Reading-viewport layout continue in the
+Intelligence workspace acceptance and layout guide.

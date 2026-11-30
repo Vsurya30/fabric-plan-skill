@@ -1,5 +1,6 @@
 """Required presentation baseline for every new Fabric Plan application."""
 import copy
+from .home_fit import EVERYONE
 
 def embedded_planning_owners(sheets):
     """Find original Planning sheets by the grid IDs embedded on visible dashboards."""
@@ -82,7 +83,7 @@ def require_dashboard_navigators(raw):
 def home_defaults(spec):
     out=copy.deepcopy(spec);home=out.setdefault('home',{})
     if home.get('show') is False:raise ValueError('Required Home landing page cannot be hidden')
-    home.update(show=True);home.setdefault('roleId','__everyone__');home.setdefault('order',1)
+    home.update(show=True);home.setdefault('roleId',EVERYONE);home.setdefault('order',1)
     blocks=home.setdefault('blocks',[]);rows=home.setdefault('rows',[])
     keys={b['key'] for b in blocks}
     def add(key,typ,title='',description=''):
@@ -102,7 +103,7 @@ def home_defaults(spec):
 
 def check_application_defaults(raw,home_layout):
     from .planning_presentation import check_application,measure_roles,PALETTE
-    from .home_fit import assert_home_fit
+    from .home_fit import assert_home_fit, home_content_matches, published_home
     result=check_application(raw)
     hidden_owners=require_business_navigation(raw)
     navigation=require_dashboard_navigators(raw)
@@ -111,6 +112,9 @@ def check_application_defaults(raw,home_layout):
     if not home_layout or not {'text','preview-cards'}<={i['type'] for i in home_layout.get('items',[])}:
         raise ValueError('Required Home description and available-sheet cards are missing')
     assert_home_fit(home_layout)
+    published=home_content_matches(raw,home_layout)
+    if published_home(raw) is not None and not published:
+        raise ValueError('Published Everyone Home differs from the authored layout')
     count=0
     for s in raw['definition.json']['sheets']:
         if s['sheetType']!='PLANNING':continue
@@ -138,7 +142,8 @@ def check_application_defaults(raw,home_layout):
         vs=obj.get('properties',{}).get('visualState',{})
         if 'navigatorState' in vs:
             require_complete_defaults(vs['navigatorState']);navigators+=1
-    return {**result,'hiddenPlanningOwners':len(hidden_owners),'typography':typography,'navigatorDefaultsChecked':navigators,'dashboardsWithPageNavigator':len(navigation),'richPlanningHeaders':count,'measureRoleColors':'passed','homeContent':'passed',
+    return {**result,'hiddenPlanningOwners':len(hidden_owners),'typography':typography,'navigatorDefaultsChecked':navigators,'dashboardsWithPageNavigator':len(navigation),'richPlanningHeaders':count,'measureRoleColors':'passed',
+        'homeContent':'passed-in-definition' if published else 'constructed-locally-not-published',
         'homeVisibility':'passed','validation':'static-definition','rendering':'not-tested'}
 
 def require_delivery_phases(authored, *, home_visible, dashboard_geometry, dashboard_visibility):

@@ -45,7 +45,7 @@ def build_parser():
     mb.add_argument('--input',required=True);mb.add_argument('--out',required=True)
     ac=sp.add_parser('check-application-presentation',help='Offline required rich-dashboard coverage for every Planning owner')
     ac.add_argument('--input',required=True);ac.add_argument('--out',required=True)
-    ad=sp.add_parser('check-application-defaults',help='Check typography, dashboard coverage, public Home visibility and a local Home layout; does not publish role-specific content')
+    ad=sp.add_parser('check-application-defaults',help='Check typography, dashboard coverage, public Home visibility and Home content; role-specific Home content stays local')
     ad.add_argument('--input',required=True);ad.add_argument('--home',required=True);ad.add_argument('--out',required=True)
     for command,pi_help in (
         ('check-planning-properties','Report complete-formatting gaps and non-canonical semantic names; preserves IDs and stored values'),
@@ -56,12 +56,12 @@ def build_parser():
     lk.add_argument('--input',required=True);lk.add_argument('--out',required=True)
     b=sp.add_parser('build',help='Construct a candidate draft from a model and spec; local files only, no workspace writes'); b.add_argument('--model',required=True); b.add_argument('--spec',required=True); b.add_argument('--out',required=True); b.add_argument('--registry')
     ic=sp.add_parser('check-import-contract',help='Verify original requested inputs, formulas and CF against a construction/candidate before import')
-    ic.add_argument('--spec',required=True);ic.add_argument('--construction',required=True);ic.add_argument('--candidate');ic.add_argument('--out',required=True)
+    ic.add_argument('--spec',required=True);ic.add_argument('--construction',required=True);ic.add_argument('--candidate');ic.add_argument('--out',required=True);ic.add_argument('--readback',action='store_true')
     v=sp.add_parser('validate',help='Check invariants and public schema acceptance of a raw definition; writes local evidence'); v.add_argument('raw'); v.add_argument('--out',required=True)
     d=sp.add_parser('decode',help='Unpack a definition envelope into its parts and recorded hashes; local files'); d.add_argument('envelope'); d.add_argument('--out',required=True)
     e=sp.add_parser('encode',help='Pack a raw definition into an envelope after the stored-value check'); e.add_argument('raw'); e.add_argument('--out',required=True)
     a=sp.add_parser('audit-layout',help='Report dashboard tile overlaps and gaps from a saved layout response'); a.add_argument('response'); a.add_argument('--gap',type=float,default=0)
-    da=sp.add_parser('audit-definition',help='Audit a raw definition to a findings file; runtime behavior is verified separately'); da.add_argument('raw'); da.add_argument('--out',required=True)
+    da=sp.add_parser('audit-definition',help='Audit a raw definition to a findings file; --home confirms the saved Everyone Home layout; runtime behavior is verified separately'); da.add_argument('raw'); da.add_argument('--out',required=True); da.add_argument('--capture-intent'); da.add_argument('--intent'); da.add_argument('--home')
     r=sp.add_parser('reference',help='Print a bundled reference guide, its heading list, or one heading section'); r.add_argument('name'); r.add_argument('--heading'); r.add_argument('--list',action='store_true')
     t=sp.add_parser('test',help='Run the unittest suite in a separate process; nothing ships live calls there')
     fre=sp.add_parser('forecast-repair',help='Prepare a scoped ALM update from a working reference sheet')
@@ -90,7 +90,7 @@ def build_parser():
     w=sp.add_parser('provision',help='Create or resume a Plan from config, model and spec; writes only to the named destination'); w.add_argument('--config',required=True); w.add_argument('--model',required=True); w.add_argument('--spec',required=True); w.add_argument('--run',required=True)
     ms=sp.add_parser('prepare-maintenance',help='Add deferred PowerTable sheets to a baseline; publish and bind the catalog separately');ms.add_argument('--baseline',required=True);ms.add_argument('--requests',required=True);ms.add_argument('--out',required=True)
     ps=sp.add_parser('prepare-scope',help='Map a spec onto supported features with retained scope and per-feature coverage');ps.add_argument('--spec',required=True);ps.add_argument('--model');ps.add_argument('--out',required=True)
-    cb=sp.add_parser('construct-native',help='Build one native source object, such as an anchor, rule or navigator, from a request'); cb.add_argument('action',choices=['anchor','number-parameter','input','formula','cube-settings','rule','weighted-rule','powertable-source','powertable-rows','navigator','dimension-mapping','table-column','bridge-consumer','contribution','embedded-planning']); cb.add_argument('--input',required=True); cb.add_argument('--out',required=True)
+    cb=sp.add_parser('construct-native',help='Build one native source object, such as an anchor, rule or navigator, from a request'); cb.add_argument('action',choices=['anchor','number-parameter','input','formula','cube-settings','rule','weighted-rule','powertable-source','powertable-rows','navigator','dimension-mapping','table-column','bridge-consumer','contribution','embedded-planning','attribute-mapping','constant-mapping','repeat-mapping','mapping-table']); cb.add_argument('--input',required=True); cb.add_argument('--out',required=True)
     for command,ti_help in (
         ('check-formula-syntax','Report native comparison-equality defects in a formula; runtime validation not run'),
         ('repair-formula-equality','Rewrite native comparison equality to a supported form; runtime validation not run'),
@@ -235,8 +235,15 @@ def main():
         save(out/'validation.json',{'invariants':validate_plan(result['raw']),'publicSchemas':public_schemas})
         print('Constructed draft in '+str(out.resolve())+'; target initialization and runtime acceptance remain required.')
     elif args.cmd=='check-import-contract':
-        from runtime.authoring_flow import require_import_contract
-        save(args.out,require_import_contract(load(args.spec),load(args.construction),unpack(load(args.candidate)) if args.candidate else None))
+        from runtime.authoring_flow import require_import_contract,verify_authored
+        construction=load(args.construction)
+        raw=unpack(load(args.candidate)) if args.candidate else None
+        report=require_import_contract(load(args.spec),construction,raw)
+        if args.readback:
+            if raw is None:raise ValueError('READBACK: --readback needs the saved export passed to --candidate')
+            report['savedExport']=verify_authored(raw,construction['raw'])
+            print('Authored fields read back from the passed export.')
+        save(args.out,report)
         print('Requested base contents retained; static check only.')
     elif args.cmd=='validate': save(args.out,{'invariants':validate_plan(load(args.raw)),'publicSchemas':schema_report(load(args.raw))}); print('Validation evidence written')
     elif args.cmd=='decode':
@@ -253,7 +260,21 @@ def main():
         print(audit(load(args.response),gap=args.gap))
     elif args.cmd=='audit-definition':
         from runtime.definition_audit import audit_definition
-        save(args.out,audit_definition(load(args.raw)));print('Saved definition audit; runtime behavior remains separate.')
+        from runtime.public_alignment import audit_geometry,capture_geometry
+        if args.intent and args.capture_intent:
+            raise ValueError('GEOMETRY: capture and compare are separate reads; a reviewed baseline cannot audit the definition it came from')
+        raw=load(args.raw);report=audit_definition(raw)
+        if args.capture_intent:
+            save(args.capture_intent,capture_geometry(raw))
+            print('Reviewed dashboard geometry recorded; compare a later export against it.')
+        if args.intent:
+            report['dashboardGeometry']=audit_geometry(raw,load(args.intent))
+            print('Saved dashboard geometry compared with the reviewed intent.')
+        if args.home:
+            from runtime.home_fit import require_published_home
+            report['everyoneHome']=require_published_home(load(args.home),raw,args.raw)
+            print('Everyone Home layout confirmed in the definition.')
+        save(args.out,report);print('Saved definition audit; runtime behavior remains separate.')
     elif args.cmd=='reference':
         name=safe_path(args.name)
         references=(ROOT.parent/'references').resolve(); path=(references/name).resolve()
@@ -293,13 +314,15 @@ def main():
         from runtime.reference_views import audit
         save(args.out,audit(**load(args.input)))
     elif args.cmd=='construct-native':
-        from runtime import input_factories,rule_factories,powertable_factory,navigator_api,dimension_mapping,table_columns,connected_components,page_parameters,anchor_measures
+        from runtime import input_factories,rule_factories,powertable_factory,navigator_api,dimension_mapping,table_columns,connected_components,page_parameters,anchor_measures,blend
         from runtime.cube_contract import multi_dimension_settings
         factories={'anchor':anchor_measures.apply_anchors,'number-parameter':page_parameters.number_parameter,'input':input_factories.input_create,'formula':input_factories.formula_create,'rule':rule_factories.new_rule,'weighted-rule':rule_factories.measure_weighted_rule,
           'powertable-source':powertable_factory.source_request,'powertable-rows':powertable_factory.row_save,'navigator':navigator_api.state,
           'dimension-mapping':dimension_mapping.dimension_mapping,'table-column':table_columns.column_config,
           'bridge-consumer':connected_components.bridge_consumer,'contribution':connected_components.contribution,
-          'embedded-planning':connected_components.embedded_planning,'cube-settings':multi_dimension_settings}
+          'embedded-planning':connected_components.embedded_planning,'cube-settings':multi_dimension_settings,
+          'attribute-mapping':blend.planning_attribute_mapping,'constant-mapping':blend.planning_constant_mapping,
+          'repeat-mapping':blend.planning_repeat_mapping,'mapping-table':blend.planning_mapping_table}
         save(args.out,factories[args.action](**load(args.input)));print('Constructed source-contract payload; destination compatibility/execution not yet verified.')
     elif args.cmd=='prepare-maintenance':
         from runtime.maintenance_shells import add_deferred_powertables

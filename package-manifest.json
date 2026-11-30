@@ -39,6 +39,7 @@
   },
   "retained-unreferenced-assets": {
     "assets/examples/business-intent/quarterly-targets.recipe.json": "manual-example",
+    "assets/examples/date-formulas/dated-pricing.json": "offline-test",
     "assets/examples/five-usecases/business-prompts.txt": "manual-example",
     "assets/examples/five-usecases/destination.example.json": "manual-example",
     "assets/examples/forecast-repair.request.json": "manual-example",
@@ -53,6 +54,7 @@
   },
   "limits": {
     "references_markdown_max_bytes": 20000,
+    "skill_markdown_max_bytes": 11000,
     "tracked_bytecode_allowed": false
   },
   "notes": {

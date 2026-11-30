@@ -146,6 +146,8 @@ def build_application(model,spec,registry=None):
     result=build(model,prepared,registry)
     result['home']=compile_home(prepared['home'])
     result['homeSpec']=prepared['home']
+    from .home_fit import place_home
+    place_home(result['raw']['planProperties.json']['properties'],result['home'],prepared['home'])
     result['raw']['planProperties.json']['properties'].setdefault('homeLayout',{})['show']=True
     result['envelope']=pack(result['raw'])
     result['presentationCheck']=check_application(result['raw'])

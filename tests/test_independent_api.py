@@ -19,6 +19,7 @@ from runtime.codec import load, loads, pack, unpack
 from runtime.identity import Registry
 from runtime.layout import audit
 from runtime.pivots import compile_pivots
+from runtime.public_alignment import audit_geometry
 from runtime.transport import Client
 from runtime.workflow import preflight, provision
 
@@ -47,12 +48,14 @@ def native_page():
 
 
 class WorkflowServer:
-    def __init__(self, mutate_policy=False, create_lro=False, update_lro=False, lose_update=False):
+    def __init__(self, mutate_policy=False, create_lro=False, update_lro=False, lose_update=False,
+                 drop_home=False, fail_read=False):
         self.raw = {'definition.json': {'sheets': [], 'serverUnknownInitialization': {'retainMe': True}},
                     'planProperties.json': {'properties': {'serverUnknownDefault': 'retain-me'}}}
-        self.creates = self.updates = 0
+        self.creates = self.updates = self.reads = 0
         self.mutate_policy, self.create_lro = mutate_policy, create_lro
         self.update_lro, self.lose_update = update_lro, lose_update
+        self.drop_home, self.fail_read = drop_home, fail_read
         self.expired_create = self.expired_update = False
 
     def public(self, method, url, headers, body):
@@ -73,7 +76,14 @@ class WorkflowServer:
                 return {'status': 410, 'headers': {}, 'body': {'error': 'Expired operation'}}
             payload = {} if url.endswith('/result') else {'status': 'Succeeded'}
         elif url.endswith('/getDefinition'):
-            payload = pack(self.raw)
+            self.reads += 1
+            if self.fail_read:
+                raise OSError('Simulated saved-definition read failure')
+            raw = self.raw
+            if self.drop_home:
+                raw = copy.deepcopy(raw)
+                raw['planProperties.json']['properties'].pop('almHomeLayout', None)
+            payload = pack(raw)
         elif url.endswith('/updateDefinition'):
             self.updates += 1
             self.raw = unpack({'definition': loads(body.decode('utf-8'))['definition']})
@@ -181,7 +191,7 @@ class IndependentApiTests(unittest.TestCase):
 class WorkflowRegressionTests(unittest.TestCase):
     setUp = IndependentApiTests.setUp
 
-    def inputs(self):
+    def inputs(self, home=None):
         model = load(ROOT / 'assets/fixtures/model.json')
         spec = {'name': 'Synthetic Capacity', 'requiredCapabilities': [
             'planning.numeric', 'planning.native-measure', 'planning.conditional-edit-policy'],
@@ -190,12 +200,14 @@ class WorkflowRegressionTests(unittest.TestCase):
                     {'key': 'allowed', 'kind': 'Native', 'source': 'Metrics[CanEdit]', 'label': 'CanEdit'},
                     {'key': 'hours', 'kind': 'DataInput', 'label': 'Available Hours',
                      'min_value': {'Static': 0}, 'allow_input': {'BasedOnFormula': '${allowed} > 0'}}]}]}
+        if home:
+            spec['home'] = home
         config = {'apiBase': 'https://api.fabric.microsoft.com/v1',
             'workspaceId': 'workspace', 'name': spec['name'], 'tokenEnvironment': TOKEN_ENV, 'authorizedMutation': True}
         return config, model, spec
 
-    def run_workflow(self, server, directory):
-        config, model, spec = self.inputs()
+    def run_workflow(self, server, directory, home=None):
+        config, model, spec = self.inputs(home)
         def client(base, env, allowed=None, journal=None):
             return Client(base, env, allowed, journal, server.public, sleep=lambda seconds: None)
         with patch('runtime.workflow.Client', client):
@@ -233,14 +245,67 @@ class WorkflowRegressionTests(unittest.TestCase):
                 self.run_workflow(server, directory)
             self.assertEqual((server.creates, server.updates), (1, 0))
 
-    def test_public_create_reports_role_specific_home_gap(self):
+    def test_public_create_publishes_everyone_home_content(self):
+        from runtime.home_fit import published_home
         server = WorkflowServer()
         result = self.run_workflow(server, self.directory / 'public-only')
         self.assertEqual(result['home']['visibility'], 'public-create')
-        self.assertEqual(result['home']['content'], 'constructed-locally-not-published')
-        self.assertEqual(result['phaseErrors'][0]['status'], 'unsupported')
-        self.assertFalse(result['originalScopeComplete'])
+        self.assertEqual(result['home']['content'], 'passed-in-definition')
+        self.assertEqual(result['home']['persistence'], 'present-in-saved-read')
+        self.assertEqual(server.reads, 1)
+        self.assertEqual(result['phaseErrors'], [])
+        self.assertTrue(result['originalScopeComplete'])
         self.assertEqual(result['dashboards'][0]['geometrySource'], 'public-create')
+        self.assertEqual(result['dashboardIntent'], 'dashboard-intent.json')
+        roles = server.raw['planProperties.json']['properties']['almHomeLayout']['roles']
+        self.assertEqual([role['roleId'] for role in roles], ['__everyone__'])
+        self.assertEqual(published_home(server.raw), roles[0]['layoutData'])
+        intent = load(self.directory / 'public-only' / 'dashboard-intent.json')
+        self.assertEqual(audit_geometry(server.raw, intent)['status'], 'passed')
+
+    def test_role_specific_home_stays_local_and_is_reported(self):
+        from runtime.home_fit import published_home
+        server = WorkflowServer()
+        result = self.run_workflow(server, self.directory / 'role-home', {
+            'blocks': [{'key': 'intro', 'type': 'text', 'title': 'Region', 'description': 'Start here.'},
+                       {'key': 'cards', 'type': 'preview-cards'}],
+            'rows': [{'blocks': ['intro']}, {'blocks': ['cards']}], 'roleId': 'finance-team', 'order': 2})
+        self.assertEqual(result['home']['roleId'], 'finance-team')
+        self.assertEqual(result['home']['content'], 'constructed-locally-not-published')
+        self.assertEqual(result['home']['persistence'], 'not-applicable')
+        self.assertEqual(server.reads, 0)
+        self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-role-content'])
+        self.assertFalse(result['originalScopeComplete'])
+        self.assertIsNone(published_home(server.raw))
+        self.assertTrue(server.raw['planProperties.json']['properties']['homeLayout']['show'])
+
+    def test_a_saved_plan_that_dropped_the_home_layout_is_reported(self):
+        server = WorkflowServer(drop_home=True)
+        directory = self.directory / 'home-lost'
+        result = self.run_workflow(server, directory)
+        self.assertEqual(result['home']['persistence'], 'not-in-saved-read')
+        self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-readback'])
+        self.assertEqual(result['phaseErrors'][0]['status'], 'failed')
+        self.assertIn('does not carry the authored', result['phaseErrors'][0]['error'])
+        self.assertIn('without creating a second Plan', result['phaseErrors'][0]['error'])
+        self.assertFalse(result['originalScopeComplete'])
+        self.assertEqual(result['planId'], 'synthetic-plan')
+        # The read is evidence, never a licence to write again, and a retry re-reads the target.
+        retried = self.run_workflow(server, directory)
+        self.assertEqual((server.creates, server.updates), (1, 0))
+        self.assertEqual(retried['home']['persistence'], 'not-in-saved-read')
+        self.assertEqual(server.reads, 2)
+
+    def test_an_unreadable_saved_definition_is_recorded_as_a_phase_error(self):
+        server = WorkflowServer(fail_read=True)
+        result = self.run_workflow(server, self.directory / 'home-read-fails')
+        self.assertEqual(result['home']['persistence'], 'read-failed')
+        self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-readback'])
+        self.assertEqual(result['phaseErrors'][0]['status'], 'unverified')
+        self.assertIn('read the saved definition', result['phaseErrors'][0]['error'])
+        self.assertFalse(result['originalScopeComplete'])
+        self.assertEqual((server.creates, server.updates), (1, 0))
+        self.assertEqual(result['planId'], 'synthetic-plan')
 
     def test_hidden_dashboard_is_rejected_before_create(self):
         from runtime.application_defaults import require_business_navigation

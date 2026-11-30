@@ -12,8 +12,11 @@ unless the user actually requests them as metrics.
 New direct column bindings retain `sourceType: "PowerBI"`, `columnType: "Column"`
 and `dataRoleType: "Measure"`.
 
-Keep the physical field identity and use the Planning `ameasure` bucket. For example:
+The rule comes from a saved definition read back from the product, not from a
+label-inference assumption, and every numeric input in the five worked business
+workspaces uses this Sum default.
 
+Keep the physical field identity and use the Planning `ameasure` bucket. For example:
 ```json
 {
   "id": "Facts[Amount]",

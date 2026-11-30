@@ -1,0 +1,313 @@
+"""Plain-language discovery and offline construction for a two-grain operating budget."""
+import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))  # runtime/ importable under unittest and pytest
+import unittest
+from uuid import UUID
+
+from runtime.blend import (planning_attribute_mapping, planning_blend, planning_blend_from_visuals, planning_constant_mapping,
+                           planning_mapping_table, planning_repeat_mapping)
+from runtime.business_intent import plan_intent
+from runtime.discovery import discover
+
+
+class BlendMappingTests(unittest.TestCase):
+    def test_visual_bindings_follow_owners_and_destination_axes(self):
+        sales, cost, expense, target = [str(UUID(int=i)) for i in range(1, 5)]
+        account, region, quarter = "Ledger[Account]", "Geo[Region]", "Date[Quarter]"
+        owners = [{"visualId": visual, "measures": {"forecast": mid}}
+                  for visual, mid in [(cost, "21"), (expense, "31"), (sales, "11")]]
+        next(owner for owner in owners if owner["visualId"] == sales)["measures"]["discount"] = "12"
+        owners.append({"visualId": target, "sheetId": "summary"})
+        path = f"sheets/summary/visuals/{target}/properties.json"
+        fields = [{"id": quarter, "bucketId": "columns", "order": 0},
+                  {"id": account, "bucketId": "rows", "order": 1},
+                  {"id": "Scenario", "bucketId": "filters"},
+                  {"id": "Actual", "bucketId": "ameasure"},
+                  {"id": region, "bucketId": "rows", "order": 0}]
+        app = {"identities": owners, "raw": {path: {"properties": {"pivotAssignments": fields}}}}
+        match = {"method": "match"}
+        members = {"method": "byMeasure", "measureToMember": {"discount": "Discounts", "forecast": "Sales"}}
+        constant = {"method": "constant", "member": "COGS"}
+        sources = {vid: {"measures": ["forecast"], "rules": {account: rule, region: match, quarter: match}}
+                   for vid, rule in [(expense, match), (sales, members), (cost, constant)]}
+        sources[sales]["measures"].append("discount")
+
+        def build():
+            return planning_blend_from_visuals("Outlook", "bm_test", app, target, sources, order=1)[0]
+
+        part = build()
+        definitions = part["blendMeasures"][0]["sources"]
+        self.assertEqual({s["sourceVisualId"]: s["measureIds"] for s in definitions},
+                         {sales: ["11", "12"], cost: ["21"], expense: ["31"]})
+        mappings = part["dimensionMappings"][0]["mappings"][0]["sources"]
+        for source in mappings:
+            self.assertEqual([d["targetDimensionId"] for d in source["dimensions"]], [region, account, quarter])
+        account_rules = {s["sourceVisualId"]: s["dimensions"][1] for s in mappings}
+        self.assertEqual(account_rules[sales]["measureToMember"], {"11": "Sales", "12": "Discounts"})
+        self.assertEqual(account_rules[cost], dict(constant, targetDimensionId=account))
+        self.assertEqual(account_rules[expense], dict(match, targetDimensionId=account))
+
+        owners.reverse()
+        sources = dict(reversed(sources.items()))
+        self.assertCountEqual(build()["dimensionMappings"][0]["mappings"][0]["sources"], mappings)
+        fields[1].update(bucketId="columns", order=1)
+        for source in build()["dimensionMappings"][0]["mappings"][0]["sources"]:
+            self.assertEqual([d["targetDimensionId"] for d in source["dimensions"]], [region, quarter, account])
+        fields.append({"id": "Date[Month]", "bucketId": "columns", "order": 2})
+        with self.assertRaisesRegex(ValueError, "every destination"):
+            build()
+        fields.pop()
+        sources[sales]["rules"][account] = dict(method="byMeasure", measureToMember={"21": "Sales"})
+        with self.assertRaisesRegex(ValueError, "each selected measure"):
+            build()
+        sources[sales]["measures"] = ["21"]
+        with self.assertRaisesRegex(ValueError, "belonging to source"):
+            build()
+
+    def test_industry_requests_find_connected_report_guide(self):
+        for prompt in ("Bring the order forecast and factory capacity plan together for S&OP by quarter.",
+                       "Bring purchase and shipping plans into an inventory report by warehouse and fiscal month.",
+                       "Combine online and distributor forecasts and apply our price book by channel.",
+                       "Pull salaries, incentives and the annual audit fee into our quarterly FP&A report."):
+            with self.subTest(prompt=prompt):
+                route = discover(prompt)["modules"][0]
+                self.assertEqual(route["id"], "BLEND-DIMENSION-MAPPING")
+                self.assertIn("connected-planning-examples.md", [guide["file"] for guide in route["guides"]])
+
+        for prompt in ("Chart demand versus capacity", "Show closing stock from opening, receipts and shipments.",
+                       "Build an inventory dashboard", "Join our demand and capacity plans in InfoBridge."):
+            with self.subTest(prompt=prompt):
+                self.assertNotEqual(discover(prompt)["modules"][0]["id"], "BLEND-DIMENSION-MAPPING")
+
+    def test_repeat_job_rate_in_each_location(self):
+        prompt = "Use the same rate from the job plan for every location on the staffing sheet."
+        route = discover(prompt)["modules"][0]
+        self.assertEqual(route["id"], "BLEND-DIMENSION-MAPPING")
+        self.assertIn("planning-repeat-mapping", [op["id"] for op in route["operations"]])
+        source, target = (str(UUID(int=i)) for i in (1, 2))
+        job, location = "Job[Title]", "Site[Location]"
+        group = planning_repeat_mapping(target, source, "701", [job, location], repeat_dimension=location)
+        self.assertEqual(group, {"targetVisualId": target, "mappings": [{
+            "measureType": "planning", "measureId": "701", "valid": True,
+            "sources": [{"sourceVisualId": source, "dimensions": [
+                {"targetDimensionId": job, "method": "match"},
+                {"targetDimensionId": location, "method": "repeat"}]}]}]})
+
+    def test_forecast_lookup_by_supplier_code(self):
+        prompt = "Use the mapping sheet to show the supplier forecast by reporting name in each district."
+        route = discover(prompt)["modules"][0]
+        self.assertEqual(route["id"], "BLEND-DIMENSION-MAPPING")
+        self.assertIn("planning-mapping-table", [op["id"] for op in route["operations"]])
+        source, lookup, target = (str(UUID(int=i)) for i in (1, 2, 3))
+        district, name = "Geo[District]", "Supplier[ReportingName]"
+        pairs = [{"mappingColumn": "Supplier[Code]", "sourceDimensionIds": ["Purchases[VendorCode]"]}]
+        group = planning_mapping_table(target, source, "501", [district, name],
+                                       mapping_sheet_id=lookup, member_dimension=name, source_match=pairs)
+        self.assertEqual(group, {"targetVisualId": target, "mappings": [{
+            "measureType": "planning", "measureId": "501", "valid": True,
+            "sources": [{"sourceVisualId": source, "dimensions": [
+                {"targetDimensionId": district, "method": "match"},
+                {"targetDimensionId": name, "method": "mappingTable", "mapping": {
+                    "sheetId": lookup, "separator": "", "sourceMatch": pairs,
+                    "memberColumn": name, "targetColumn": name}}]}]}]})
+
+    def test_site_maintenance_to_one_facilities_account(self):
+        prompt = "Put the maintenance forecast from another sheet on one fixed account, Facilities, by district and month."
+        route = discover(prompt)["modules"][0]
+        self.assertEqual(route["id"], "BLEND-DIMENSION-MAPPING")
+        self.assertIn("planning-constant-mapping", [op["id"] for op in route["operations"]])
+        district, account, month = "Geo[District]", "Ledger[Account]", "Date[Month]"
+        source, target = (str(UUID(int=i)) for i in (1, 2))
+        group = planning_constant_mapping(target, source, "501", [district, account, month],
+                                          constant_dimension=account, member="Facilities")
+        self.assertEqual(group, {"targetVisualId": target, "mappings": [{
+            "measureType": "planning", "measureId": "501", "valid": True,
+            "sources": [{"sourceVisualId": source, "dimensions": [
+                {"targetDimensionId": district, "method": "match"},
+                {"targetDimensionId": account, "method": "constant", "member": "Facilities"},
+                {"targetDimensionId": month, "method": "match"}]}]}]})
+
+    def test_clinic_summary_by_service_line(self):
+        prompt = "On a second sheet, summarize clinic spending by service line and keep the same district and month."
+        self.assertEqual(discover(prompt)["modules"][0]["id"], "PLANNING-ATTRIBUTE-ROLLUP")
+        self.assertNotEqual(discover("Show revenue by product family")["modules"][0]["id"],
+                            "PLANNING-ATTRIBUTE-ROLLUP")
+        source, target = (str(UUID(int=i)) for i in (1, 2))
+        district, service, month = "Geo[District]", "Clinic[ServiceLine]", "Date[Month]"
+        group = planning_attribute_mapping(target, source, "10001", [district, service, month],
+                                           attribute_dimension=service, attribute_table="Clinic",
+                                           attribute_column=service)
+        self.assertEqual(group["targetVisualId"], target)
+        mapping, = group["mappings"]
+        self.assertEqual(mapping, {
+            "measureType": "planning", "measureId": "10001", "valid": True,
+            "sources": [{"sourceVisualId": source, "dimensions": [
+                {"targetDimensionId": district, "method": "match"},
+                {"targetDimensionId": service, "method": "attribute",
+                 "attribute": {"table": "Clinic", "column": service}},
+                {"targetDimensionId": month, "method": "match"}]}]})
+
+    def test_operating_budget(self):
+        prompt = ("Bring the fleet fuel forecast by truck and the depot rent forecast by site "
+                  "into one monthly operating budget. Put fuel under Transport and rent under "
+                  "Premises, keeping year and month.")
+        route = discover(prompt)["modules"][0]
+        self.assertEqual(route["id"], "BLEND-DIMENSION-MAPPING")
+        self.assertIn("runtime.blend.planning_blend", route["operations"][0]["symbols"])
+
+        fleet, depot, budget = [str(UUID(int=i)) for i in (1, 2, 3)]
+        owners = {fleet: {"10000000000000000001": "Transport"},
+                  depot: {"10000000000000000002": "Premises"}}
+        shared = ["Calendar[Year]", "Calendar[Month]"]
+        part, value = planning_blend(
+            "Operating forecast", "bm_" + UUID(int=4).hex, budget, "Budget[Line]", shared,
+            [{"sourceVisualId": owner, "measureToMember": members}
+             for owner, members in owners.items()], order=2)
+        definition, = part["blendMeasures"]
+        group, = part["dimensionMappings"]
+        mapping, = group["mappings"]
+        self.assertEqual(group["targetVisualId"], budget)
+        self.assertEqual(value["sourceType"], "BlendMeasure")
+        self.assertEqual(value["id"], value["sourceId"])
+        self.assertEqual(value["id"], mapping["measureId"])
+        self.assertEqual(value["id"], definition["blendMeasureId"])
+        self.assertEqual({s["sourceVisualId"]: s["measureIds"] for s in definition["sources"]},
+                         {owner: list(members) for owner, members in owners.items()})
+        self.assertEqual({s["sourceVisualId"] for s in mapping["sources"]}, set(owners))
+        for source in mapping["sources"]:
+            member, *periods = source["dimensions"]
+            self.assertEqual(member, {"method": "byMeasure", "targetDimensionId": "Budget[Line]",
+                                      "measureToMember": owners[source["sourceVisualId"]]})
+            self.assertEqual(periods, [{"method": "match", "targetDimensionId": dim} for dim in shared])
+
+    def test_other_cross_sheet_intents(self):
+        for prompt in ("Use a value from another sheet", "Join two queries in InfoBridge",
+                       "Compare actuals and forecasts from different sheets in a variance chart"):
+            with self.subTest(prompt=prompt):
+                self.assertNotEqual(discover(prompt)["modules"][0]["id"], "BLEND-DIMENSION-MAPPING")
+
+    def test_pnl_destination_selects_member_mapping(self):
+        for prompt in ("Bring multiple sheets into P&L.",
+                       "Combine our workforce and events plans in one profit and loss statement.",
+                       "Bring staffing and subscriptions into the income statement.",
+                       "We used to append sheets in InfoBridge. Now bring those plans into a P/L.",
+                       "Build a P and L from our sales and overhead plans instead of using InfoBridge."):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(discover(prompt)["modules"][0]["id"], "BLEND-DIMENSION-MAPPING")
+        prompt = "Build a reusable query by appending the sheets for the P&L"
+        self.assertEqual(discover(prompt)["modules"][0]["id"], "F18")
+
+    def test_structured_pnl_intent_keeps_unresolved_accounts_on_blend_route(self):
+        text = "Bring retail and wholesale plans into the income statement."
+        brief = {"request": text, "requirements": [{"id": "pnl", "text": text,
+                  "intent": "sheet-forecast-rollup", "details": {}}]}
+        requirement, = plan_intent(brief)["requirements"]
+        self.assertEqual([op["id"] for op in requirement["operations"]], ["planning-blend"])
+        self.assertIn("measureToMember", requirement["unresolved"])
+
+    def test_advertised_mapping_commands_execute(self):
+        import json, shlex, subprocess, sys, tempfile
+        from pathlib import Path
+        from runtime.discovery import catalog
+        root = Path(__file__).resolve().parents[1]
+        target, source, lookup = [str(UUID(int=i)) for i in (10, 11, 12)]
+        dims = ["DimRegion[RegionName]", "DimAccount[AccountName]"]
+        shared = dict(target_visual_id=target, source_visual_id=source, target_dimensions=dims)
+        requests = {
+            "repeat-mapping": dict(shared, measure_id="701", repeat_dimension=dims[1]),
+            "constant-mapping": dict(shared, measure_id="702", constant_dimension=dims[1], member="Facilities"),
+            "mapping-table": dict(shared, measure_id="703", mapping_sheet_id=lookup, member_dimension=dims[1],
+                                  source_match=[{"mappingColumn": "DimProduct[ProductID]",
+                                                 "sourceDimensionIds": ["DimProduct[ProductID]"]}]),
+            "attribute-mapping": dict(shared, measure_id="704", attribute_dimension=dims[1],
+                                      attribute_table="Clinic", attribute_column=dims[1]),
+        }
+        advertised = {command.split()[3]: command for action in catalog()["actions"].values()
+                      if (command := action["command"] or "").startswith("python scripts/plan.py construct-native ")}
+        self.assertTrue(set(requests) <= set(advertised), sorted(set(requests) - set(advertised)))
+        with tempfile.TemporaryDirectory() as folder:
+            for kind, request in requests.items():
+                argv = shlex.split(advertised[kind])[1:]
+                request_file = Path(folder) / (kind + ".json")
+                payload_file = Path(folder) / (kind + ".out.json")
+                argv[argv.index("--input") + 1] = str(request_file)
+                argv[argv.index("--out") + 1] = str(payload_file)
+                request_file.write_text(json.dumps(request), encoding="utf-8")
+                result = subprocess.run([sys.executable] + argv, cwd=root, capture_output=True, text=True)
+                with self.subTest(kind=kind):
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    group = json.loads(payload_file.read_text(encoding="utf-8"))
+                    self.assertEqual(group["targetVisualId"], target)
+                    self.assertEqual([rule["method"] for rule in group["mappings"][0]["sources"][0]["dimensions"]][-1],
+                                     {"repeat-mapping": "repeat", "constant-mapping": "constant",
+                                      "mapping-table": "mappingTable", "attribute-mapping": "attribute"}[kind])
+
+    def test_blend_helpers_refuse_unresolved_input(self):
+        target, source, lookup = (str(UUID(int=i)) for i in (20, 21, 22))
+        region, account = "Geo[Region]", "Ledger[Account]"
+        dims = [region, account]
+        base = dict(target_visual_id=target, source_visual_id=source, target_dimensions=dims)
+        cases = [
+            (planning_attribute_mapping, dict(base, measure_id="1", attribute_dimension=account,
+                                              attribute_table=" ", attribute_column=account), "attribute table"),
+            (planning_constant_mapping, dict(base, measure_id="1", constant_dimension=account, member="  "),
+             "destination member"),
+            (planning_mapping_table, dict(base, measure_id="1", mapping_sheet_id=lookup, member_dimension=account,
+                                          source_match=[{"mappingColumn": "C", "sourceDimensionIds": ["D"]}],
+                                          separator=None), "string separator"),
+            (planning_mapping_table, dict(base, measure_id="1", mapping_sheet_id=lookup, member_dimension=account,
+                                          source_match=[{"mappingColumn": "C", "sourceDimensionIds": []}],
+                                          separator=""), "ordered source dimension"),
+            (planning_mapping_table, dict(base, measure_id="1", mapping_sheet_id=lookup, member_dimension=account,
+                                          source_match=[], separator=""), "at least one source"),
+            (planning_repeat_mapping, dict(base, measure_id="", repeat_dimension=account), "source measure"),
+            (planning_repeat_mapping, dict(base, measure_id="1", repeat_dimension="Site[Location]"),
+             "including the mapped"),
+            (planning_repeat_mapping, dict(base, measure_id="1", repeat_dimension=account,
+                                           target_dimensions=region), "visual order"),
+        ]
+        for factory, kwargs, fragment in cases:
+            with self.subTest(callable=factory.__name__, fragment=fragment):
+                with self.assertRaisesRegex(ValueError, fragment):
+                    factory(**kwargs)
+
+        blend = dict(name="Outlook", blend_id="bm_outlook", target_visual_id=target, member_dimension=account,
+                     match_dimensions=[region], order=1,
+                     sources=[{"sourceVisualId": source, "measureToMember": {"11": "Sales"}}])
+        for kwargs, fragment in [
+            (dict(blend, match_dimensions=region), "sequence of shared"),
+            (dict(blend, match_dimensions=[account]), "Each target dimension needs one rule"),
+            (dict(blend, sources=[blend["sources"][0], {"sourceVisualId": source, "measureToMember": {"12": "Cost"}}]),
+             "same source visual"),
+            (dict(blend, sources=[{"sourceVisualId": source, "measureToMember": {"11": None}}]),
+             "resolved member names"),
+            (dict(blend, blend_id="outlook"), "stable blend identity"),
+            (dict(blend, sources=[]), "Planning source is required"),
+        ]:
+            with self.subTest(fragment=fragment):
+                with self.assertRaisesRegex(ValueError, fragment):
+                    planning_blend(**kwargs)
+
+    def test_visual_blend_refuses_ambiguous_axes_and_foreign_measures(self):
+        target, source = (str(UUID(int=i)) for i in (30, 31))
+        region, account = "Geo[Region]", "Ledger[Account]"
+        app = {"identities": [{"visualId": source, "sheetId": "detail", "measures": {"forecast": "11"}},
+                              {"visualId": target, "sheetId": "summary", "measures": {}}],
+               "raw": {f"sheets/summary/visuals/{target}/properties.json":
+                       {"properties": {"pivotAssignments": [{"id": region, "bucketId": "rows", "order": 0},
+                                                            {"id": account, "bucketId": "columns", "order": 0}]}}}}
+        rules = {region: {"method": "match"}, account: {"method": "match"}}
+        with self.assertRaisesRegex(ValueError, "belonging to source visual"):
+            planning_blend_from_visuals("Outlook", "bm_one", app, target,
+                                        {source: {"measures": ["missing"], "rules": rules}}, order=1)
+        with self.assertRaisesRegex(ValueError, "distinct string measure IDs"):
+            planning_blend_from_visuals("Outlook", "bm_one", app, target,
+                                        {source: {"measures": ["forecast", "forecast"], "rules": rules}}, order=1)
+        with self.assertRaisesRegex(ValueError, "each selected measure"):
+            planning_blend_from_visuals("Outlook", "bm_one", app, target,
+                                        {source: {"measures": ["forecast"], "rules": {
+                                            **rules, account: {"method": "byMeasure", "measureToMember": {}}}}}, order=1)
+        app["raw"][f"sheets/summary/visuals/{target}/properties.json"]["properties"]["pivotAssignments"][1][
+            "id"] = region
+        with self.assertRaisesRegex(ValueError, "one rule"):
+            planning_blend_from_visuals("Outlook", "bm_one", app, target,
+                                        {source: {"measures": ["forecast"], "rules": rules}}, order=1)

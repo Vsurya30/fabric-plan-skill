@@ -206,12 +206,15 @@ def plan_operation(client,workspace,kind,plan_id=None,definition=None,name=None,
         if not plan_id: raise ValueError('planId required')
         if kind=='update':
             if not baseline_hash: raise ValueError('Update requires the reviewed definition hash')
-            # Journal replay can only resume the identical submission; a new one needs a fresh read.
+            # A submission already in the journal replays itself; only a new one needs a current read.
             if not (client.journal/(label+'.intent.json')).exists():
-                fresh=plan_operation(client,workspace,'export',plan_id,label=label+'-baseline-'+uuid4().hex)
+                fresh=fresh_export(client,workspace,plan_id,label+'-baseline')
                 if definition_hash(fresh['body'])!=baseline_hash:
                     raise ValueError('Destination changed since reviewed baseline')
         route=base+'/'+urllib.parse.quote(plan_id,safe='')+('/getDefinition' if kind=='export' else '/updateDefinition')
         body={} if kind=='export' else {'definition':definition.get('definition',definition)}
     else: raise ValueError('Unknown Plan operation')
     return client.finish(client.request('POST',route,body,label=label),label)
+def fresh_export(client,workspace,plan_id,purpose):
+    """Read a definition under a label no earlier run wrote, so a retry re-reads instead of replaying."""
+    return plan_operation(client,workspace,'export',plan_id,label=purpose+'-'+uuid4().hex)

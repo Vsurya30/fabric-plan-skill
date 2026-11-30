@@ -71,6 +71,8 @@ business/storage contract, not bypassing the guard.
 Inspect current saved Context before changing it. Adding, removing or remapping
 a field can change which existing inputs are found. Do not silently migrate or
 re-key populated inputs as a presentation fix. Preserve existing values and
-require a supported retention/migration plan for a storage-key change.
+require a supported retention/migration plan for a storage-key change, with
+authorized reads of the affected planner values at the same entity, period and
+scenario taken before and after it.
 
 These local checks compare metadata. They do not test recalculation or isolation when a user switches versions.

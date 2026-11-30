@@ -14,9 +14,10 @@
       "status": "no-public-route",
       "request": "Publish role-specific Home cards, priorities or layout order.",
       "reason": "No public Plan definition route; the older package reached this through a workload access route.",
-      "publicPart": "Public Home visibility is set in the create request; card content can be prepared locally but not published.",
+      "publicPart": "Home visibility and the authored Everyone layout (almHomeLayout.roles) are set in the create request, and the create flow reads the created definition back to record what the target stored; role-specific card content, priority and layout order can be prepared locally but not published.",
       "docs": [
-        "SKILL.md"
+        "SKILL.md",
+        "references/home-layout-fit.md"
       ]
     },
     {
@@ -119,6 +120,28 @@
         "references/ibcs-charts.md",
         "references/chart-styling.md",
         "SKILL.md"
+      ]
+    },
+    {
+      "id": "raw-transport-command",
+      "status": "library-only",
+      "request": "Run one bounded REST transaction with journal, Operation-Location polling and correlated failure evidence as a named command.",
+      "reason": "The sibling package registers a builder-api command for this. Here the same behavior ships as a library and as the general api verb.",
+      "publicPart": "runtime.transport.execute_transaction; python scripts/plan.py api.",
+      "docs": [
+        "references/plan-rest-api.md",
+        "references/runtime-guide.md"
+      ]
+    },
+    {
+      "id": "planning-rule-save-route",
+      "status": "no-public-route",
+      "request": "Save a Planning rule through the rules service.",
+      "reason": "The rules service is a workload surface. A rule is authored into the saved definition instead, so no separate rule-save receipt exists.",
+      "publicPart": "python scripts/plan.py construct-native rule, weighted-rule and new_rule produce the definition-part payload; api update publishes it.",
+      "docs": [
+        "references/measure-weighted-distribution.md",
+        "references/input-editability.md"
       ]
     }
   ],

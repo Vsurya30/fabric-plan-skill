@@ -25,9 +25,10 @@ application, so a prompt that never mentions them still gets them:
    lock, conditional-format and edit-permission meaning.
 2. A rich-text business description and matching legend for every Planning
    sheet. The generated [fields] list is not an acceptable header.
-3. Intelligence dashboard coverage for every Planning owner: meaningful text
-   header, real semantic-dimension slicers, relevant category/variance charts,
-   and the embedded Planning grid below. Preserve standalone owner identity.
+3. Intelligence dashboard coverage for every Planning owner: one workspace per
+   owner, with meaningful text header, real semantic-dimension slicers, relevant
+   category/variance charts, and the embedded Planning grid below. Preserve
+   standalone owner identity.
 4. A visible native Home landing page with the application's purpose, clear
    instructions for starting the workflow, and available-sheet navigation cards.
 5. A native Page Navigator on every Intelligence dashboard, including explicitly
@@ -72,8 +73,17 @@ overrides, locks, filters and source bindings.
   integrated variance guide for selectors and source-preserving commands.
 - **Navigator padding:** new dashboard Navigators carry complete DEFAULT icon,
   text and shape padding even when icons are disabled. Partial state overrides
-  remain distinct. Corner radius always uses the stored keys radiusTopLeft,
+  remain distinct, and a declared member that is null is refused instead of
+  silently defaulted. Corner radius always uses the stored keys radiusTopLeft,
   radiusTopRight, radiusBottomLeft and radiusBottomRight.
+- **Navigator identity:** the coverage gate recognises a Page Navigator only as a
+  visible, non-embedded `BI_RUNTIME_INPUT` visual with `visualType` 203 and
+  `navigatorState.type` `PAGE_NAVIGATOR_TABS`. Its tab state omits `selectedPages`
+  and sets `destinationType` to `{"all": true, "hidden": false, "tooltip": false}`,
+  so no cached page ID or empty selection can break navigation and hidden or
+  tooltip pages stay out of the tabs. `surfaces.home_item(..., exclusions=...)`
+  writes `previewCards.unSelectedEntityIds` to keep already-surfaced pages out of a
+  card set.
 
 ## Construct and deploy
 
@@ -82,14 +92,16 @@ through the documented phases. There is no reference-only staging shortcut or
 automatic reduced-scope deployment; the original request and import-contract
 checks stay authoritative.
 
-`scripts/plan.py build` / `build_application` produce these requirements with hidden
+`scripts/plan.py build` — which calls `runtime.planning_presentation.build_application` —
+produces these requirements with hidden
 underlying Planning owners and dashboard access. The result
 includes `home.json`, `homeSpec.json`, and `defaultsCheck.json` in addition to the
 existing definition, dashboard and identity files. The generated Plan properties
 include `homeLayout.show: true`, so the public create request sets Home
-visibility. Role-specific Home content, layout and priority are prepared locally
-only, because no public route publishes them. `provision` records that phase as
-unsupported and never reports it as delivered.
+visibility, and the authored Everyone layout is written to `almHomeLayout.roles` so its content
+publishes with the same definition. Role-specific Home content, layout and priority are prepared
+locally only, because no public route publishes them. `provision` records the role-specific phase
+as unsupported and never reports it as delivered.
 
 `home_defaults` preserves existing authored Home blocks, fills missing description
 and preview-card content, and requires show=true. New baseline content uses the
@@ -137,8 +149,12 @@ application baseline instead of describing the whole flow as complete.
 
 Construction guards always apply. When validation is requested:
 - Run the relevant offline regressions for defaults, source identity and formatting.
-- Export the saved definition and check `planProperties.properties.homeLayout.show`.
-  Role-specific Home content has no public readback; report it as not published.
+- Export the saved definition and check `planProperties.properties.homeLayout.show`
+  and the enabled Everyone layout in `almHomeLayout.roles`
+  (`audit-definition raw.json --home home.json`). `provision` records its own read of the layout as
+  `home.persistence`, while the visibility switch is only placed by that request, so an export stays
+  the way to confirm the switch. Role-specific Home content has no public
+  readback; report it as not published.
 - Check rich descriptions, source-role colors, dashboard component coverage,
   page-local embed geometry, and exact PowerBI/Visual/InfoBridge field identities.
 - Check rendering/navigation in an authorized browser when available. Never work

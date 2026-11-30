@@ -127,7 +127,8 @@ explicit adapted spec/graph using the same helpers, not hidden agent assumptions
    keep PowerBI identity; only produced measures are From Sheets. Select integrated
    variance and reconcile filter cards. Keep business comparison direction.
 6. Publish once through the public create route, with page-local embedded geometry,
-   dashboard visibility and Home visibility in the definition. Keep the receipt and
+   dashboard visibility, Home visibility and the Everyone Home layout in the
+   definition. Keep the receipt and
    wait for the operation to finish. Role-specific Home content stays local.
 7. Export the new Plan and compare it with the intended definition.
 
@@ -148,7 +149,7 @@ export before continuing. Do not blindly replay a whole deployment.
 | Percentage and matrix styles | `scripts/plan.py format-matrix` | `format-matrix`; `compile_formatting` |
 | Negative variance | `scripts/plan.py integrated-variance` | `apply_negative_variance` |
 | Leaf identity storage | the dimension leaf keys guide | `leaf-key-mapping`; constructor key groups |
-| Home, headers, source colors and embeds | the application defaults guide; the planning presentation guide; the context intelligence guide | `build_application`; `apply_presentation`; public sheet geometry; public Home visibility |
+| Home, headers, source colors and embeds | the application defaults guide; the planning presentation guide; the context intelligence guide | `build_application`; `apply_presentation`; public sheet geometry; public Home visibility and Everyone Home layout |
 | Visible columns and native measure cards | the planning column presentation guide | `planning-column-presentation` |
 | Integrated variance | the integrated variance guide | `comparison_chart`; `integrated-variance` |
 

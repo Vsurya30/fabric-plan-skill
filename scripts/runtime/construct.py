@@ -216,6 +216,10 @@ def planning(model,spec,registry,*,query_fields=()):
             else:vs[k]=copy.deepcopy(spec[k])
     props={'pivotAssignments':assignments,'superFilterAssignments':copy.deepcopy(spec.get('superFilterAssignments',[])),
            'visualState':vs,'position':{'x':24,'y':24},'dimension':{'width':1552,'height':900}}
+    if 'attributes' in spec:
+        from .attribute_formulas import attribute_items
+        props['attributeColumns']=attribute_items(model,spec)
+        vs['attributes']=copy.deepcopy(props['attributeColumns'])
     from .display_defaults import planning_display_defaults
     props=planning_display_defaults(props,records)
     apply_context(props,contexts)

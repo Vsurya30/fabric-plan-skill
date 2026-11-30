@@ -126,7 +126,7 @@ workspace need an explicit destination file (see
 | `assets/fixtures/` | Test and reference fixtures |
 | `scripts/tools/` | Node helpers (payload codec, HTTP, visual placement) |
 | `scripts/vendor/lzutf8/` | Third-party LZ-UTF8 library (MIT) |
-| `assets/preservation-manifest.json` | Roll-forward preservation data |
+| `assets/preservation-manifest.json` | Content-complete guide splits recorded with their combined hash |
 | `tests/` | Offline unit tests (`tests/evals/` holds the Vally smoke and full evals) |
 
 For dashboards embedded in a Plan, use the direct [planning references](SKILL.md#planning-references).

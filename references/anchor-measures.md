@@ -132,6 +132,13 @@ IDs are exact decimal **strings**, including values larger than JavaScript's
 safe integer. Resolve them from `rowDimensions`/`columnDimensions` using exact
 `externalKey`, not display labels, data-input IDs, storage keys or model IDs.
 
+In a base build, declare the anchor on the measure that needs it: a measure spec
+carrying `anchor: {"row_fields": [...], "column_fields": [...],
+"display_at_all_levels": false}` is applied by `runtime.construct.planning`
+through `apply_anchors`. The sheet-level `anchors`, `anchorRequests` and
+`anchor_config` spellings, and a per-measure `anchor_config`, are rejected so the
+owner fields and the display switch stay explicit in the spec. Discover **F20**.
+
 Bundled `runtime.anchor_measures` provides:
 
 - `capture_context(properties, owner_visual_id)`: computes the native layout hash

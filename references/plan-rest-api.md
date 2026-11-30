@@ -125,8 +125,9 @@ retried automatically, including after `429`: a throttled or interrupted write
 becomes an explicit resume or reconciliation step.
 
 **Mutation journal.** Every write needs a `--label`. The transport records the
-request intent in the run's `api` folder before sending it, and the response
-after. Rerunning the same command with the same `--run` and `--label` replays
+request intent in the run's `api` folder as `<label>.intent.json` before sending
+it, and the response as `<label>.response.json` after; an asynchronous write adds
+`<label>.operation.json` holding the operation receipt. Rerunning the same command with the same `--run` and `--label` replays
 the recorded response instead of sending the request again. An intent without a
 response means the outcome is unknown: the run stops with
 `UNCERTAIN_SUBMISSION`, and the next step is a fresh export to see what the

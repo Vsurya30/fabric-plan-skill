@@ -3,7 +3,7 @@
 Checks are local definition checks, not proof of backend initialization or UI
 behavior. The original request must be captured before any scope transformation.
 """
-import copy
+import copy,decimal
 
 
 def require_base_input_contract(measure):
@@ -90,3 +90,79 @@ def require_authored_flow(authored,requested_spec=None,raw=None):
     if request is None:
         raise ValueError('IMPORT_CONTRACT: original base buildRequest is required; rebuild locally from the requested spec')
     return require_import_contract(request,authored,raw)
+
+
+# The builder writes this sheet field as an empty list for a later dashboard phase to resolve; a
+# populated one is authored embed content and must survive the write. Display stacking order is
+# verified by the layout auditor instead.
+DEFERRED_SHEET_FIELDS=('reactiveVisualProperties',)
+
+
+def contains(actual,expected,path='authored'):
+    """Require every authored field in a saved value, allowing entries the service added.
+
+    Lists stay positional and keep their length, so an entry appended inside a list belongs to the
+    surface auditor owning that list. A Boolean never reads as a number and vice versa, and numbers
+    compare as decimal values so an exact-number export matches an authored float.
+    """
+    if isinstance(expected,dict):
+        if not isinstance(actual,dict):raise ValueError('READBACK: shape '+path)
+        for k,v in expected.items():
+            if k not in actual:raise ValueError('READBACK: missing field '+path+'/'+k)
+            contains(actual[k],v,path+'/'+k)
+    elif isinstance(expected,list):
+        if not isinstance(actual,list) or len(actual)!=len(expected):raise ValueError('READBACK: list '+path)
+        for i,v in enumerate(expected):contains(actual[i],v,path+'/'+str(i))
+    elif isinstance(expected,bool) or isinstance(actual,bool):
+        if type(actual) is not type(expected) or actual!=expected:raise ValueError('READBACK: Boolean '+path)
+    elif isinstance(expected,(int,float,decimal.Decimal)) and isinstance(actual,(int,float,decimal.Decimal)):
+        if decimal.Decimal(str(actual))!=decimal.Decimal(str(expected)):raise ValueError('READBACK: number '+path)
+    elif actual!=expected:raise ValueError('READBACK: value '+path)
+
+
+def verify_authored(actual,expected):
+    """Read a saved export back against what was authored, resolving identity by record.
+
+    Sheet and visual enumeration order are not evidence, so sheets match on recordGuid and visuals
+    on visualId. Authored fields surviving the write says nothing about formula evaluation, stored
+    cell values or dashboard geometry.
+    """
+    root=actual['definition.json'];want=expected['definition.json']
+    if 'semanticModelReference' in want:
+        contains(root.get('semanticModelReference'),want['semanticModelReference'],'semanticModelReference')
+    sheets={s['recordGuid']:s for s in root['sheets']}
+    if len(sheets)!=len(root['sheets']):raise ValueError('READBACK: duplicate exported sheet identity')
+    declared={s['recordGuid']:s for s in want['sheets']}
+    if len(declared)!=len(want['sheets']):raise ValueError('READBACK: duplicate authored sheet identity')
+    visuals=0
+    for guid,s in declared.items():
+        if guid not in sheets:raise ValueError('READBACK: missing authored sheet '+str(s.get('displayName')))
+        current=sheets[guid]
+        contains(current,{k:v for k,v in s.items() if k not in ('order','workloadItemEntityVisuals')},'sheet/'+guid)
+        listed=current.get('workloadItemEntityVisuals',[]);exported={v['visualId']:v for v in listed}
+        authored_list=s.get('workloadItemEntityVisuals',[]);authored={v['visualId']:v for v in authored_list}
+        if len(exported)!=len(listed):raise ValueError('READBACK: duplicate exported visual identity on '+guid)
+        if len(authored)!=len(authored_list):raise ValueError('READBACK: duplicate authored visual identity on '+guid)
+        if set(exported)!=set(authored):
+            raise ValueError('READBACK: visual identity inventory differs on sheet '+guid)
+        for vid,v in authored.items():contains(exported[vid],v,'sheet/'+guid+'/visual/'+vid)
+        visuals+=len(authored)
+    for name,want_part in expected.items():
+        if name=='definition.json':continue
+        if name not in actual:raise ValueError('READBACK: missing authored part '+name)
+        if name.endswith('/dataInput.json'):
+            columns=actual[name].get('columns',[]);records={c['measureGuid']:c for c in columns}
+            if len(records)!=len(columns):raise ValueError('READBACK: duplicate exported input identity')
+            for c in want_part.get('columns',[]):
+                if c['measureGuid'] not in records:raise ValueError('READBACK: missing input record')
+                contains(records[c['measureGuid']],c,name+'/'+str(c['measureGuid']))
+        elif name.endswith('/sheet.json'):
+            part=copy.deepcopy(want_part);props=part.get('properties')
+            if isinstance(props,dict):
+                for k in DEFERRED_SHEET_FIELDS:
+                    if props.get(k)==[]:props.pop(k)
+            contains(actual[name],part,name)
+        else:contains(actual[name],want_part,name)
+    return {'status':'passed-authored-fields','sheets':len(declared),'parts':len(expected)-1,
+            'visuals':visuals,'nativeCalculation':'not-tested','dashboardGeometry':'not-checked',
+            'runtime':'not-run'}

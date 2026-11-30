@@ -23,8 +23,9 @@ not a template to clone or a source of IDs for another application.
 3. Read bookmarks from the exported parts. Live bookmark reads and writes have no
    public route in this package, and exported snapshots are a different
    representation from live ones.
-4. The export carries Home visibility. Role-specific Home metadata and content have
-   no public read route here. Empty exported `homeLayout.roles` and an omitted
+4. The export carries Home visibility and, when the content was published, the enabled
+   Everyone Home layout in `almHomeLayout.roles`. Role-specific Home metadata and
+   content have no public read route here. Empty exported `homeLayout.roles` and an omitted
    `show` property do not prove Home is absent or disabled; report role content as
    not inspected unless the user supplies it.
 5. For PowerTable, read the exported source, column configuration and source

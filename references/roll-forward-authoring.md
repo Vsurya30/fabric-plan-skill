@@ -1,5 +1,12 @@
 # Carry a balance between periods
 
+Business phrasings include cash runway, inventory and replenishment, receivables
+and collections, staffing and attrition, and deferred or unearned revenue. The
+module is discovered as `ROLL-FORWARD`, and `plan-intent` routes the semantic
+outcome `balance-roll-forward` even when the prompt never says roll forward; its
+slots cover grain, calendar, unit, seed authority, movements, sign convention,
+forecast cutoff, editable fields, dependency strategy and aggregation.
+
 Choose a continuous ordered calendar, entity grain, unit and sign convention.
 Resolve the prior actual that seeds the first open period. Closing is opening
 plus signed movements; next period opens at the prior close. If the first
@@ -21,6 +28,13 @@ Use `ReadAndEdit` only for decisions the planner can change; leave seed and
 derived closing measures non-editable. Record zero/blank and prefill policy.
 For a Measures-in-Rows layout group opening, drivers, closing and diagnostics;
 the hierarchy should not change arithmetic, measure IDs or storage.
+
+The local helper builds that grouping from current string measure IDs onto
+`visualState.measure_tree`, keeps the authored order stable, and marks the new
+parent nodes expanded in `measure_tree_node_expand_state` so the drivers are
+visible instead of collapsed under a closed group. It also turns a saved ragged
+hierarchy off, because that mode contradicts the declared levels. Existing nodes
+are reused rather than duplicated.
 
 ```sh
 python scripts/plan.py roll-forward-presentation --input presentation.json --out candidate.json

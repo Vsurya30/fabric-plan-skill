@@ -11,11 +11,22 @@ For example, with an existing `actual` key in the same sheet:
  "start":"2026-01-01","end":"2026-12-31"}
 ```
 
-Use ordered calendar fields, not alphabetical month captions. If fields such
+Use ordered calendar fields, not alphabetical month captions. The default axis is
+Year then Quarter then Month in Columns with the business dimensions on Rows. If fields such
 as `Calendar[FY]` and `Calendar[FQ]` are not self-describing, set sheet
 `columnTimeLevels` to map those exact IDs to `Year` and `Quarter`. Verify the
 requested grain and fiscal/weekly parentage; don't introduce a month axis
 where weeks cross calendar months.
+
+`forecast_period` resolves the zone from the report/authoring context, never a
+machine or regional default: `timezone` must be an IANA name, and the stored
+bounds are epoch seconds for local midnight through the last second of the final
+local day, so a DST transition really is a 23- or 25-hour interval and a
+date-bounded local-day selection stays inclusive. Reuse captured bounds only with
+explicit `periodUtc` (`start_utc`/`end_utc` integer epoch seconds) for the identical
+horizon and zone; the helper rejects millisecond values and bounds unrelated to the
+nominal dates. Where tzdata is missing the resolution needs `FABRIC_PLAN_NODE` or
+explicit `periodUtc` rather than a silent guess.
 
 For quarter-to-date review, combine closed-period actuals and the open-period
 plan at monthly grain **before** aggregating to quarter. Forecast-only drivers

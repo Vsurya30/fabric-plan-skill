@@ -37,3 +37,19 @@ pivot dimensions; selected anchor dimensions describe only the decision grain.
 Prefer stable leaf keys over display labels. Skipping an ancestor in storage
 requires evidence that the leaf determines it; changing keys is a migration,
 not a presentation change.
+
+A Cube-backed sheet adds two record-level fields. A saved **Data Input or Forecast**
+measure can carry `cube_partition_measure_id` with `cube_model: "DYNAMIC"`;
+`runtime.cube_contract.saved_cube_binding` validates and echoes the pair so
+`construct.planning`, the input/constraint and Forecast factories preserve it instead of
+dropping it. `cube_model` requires an actual partition measure ID, and supplying it on a
+**Formula** measure raises: dynamic model is an input/Forecast binding only. The native
+creation-settings shape is authored by `construct-native cube-settings`
+(`runtime.cube_contract.multi_dimension_settings`): `referenceMeasures` entries take
+exactly `id`, `label`, `type`, `isNative`, `aggregationType` and `dataType`, partitions
+take `name` and `dataAssignment`, `cubeModel` accepts only `DYNAMIC`, and an optional
+`visualMeasureIdMapping`, `sourceMeasureId` or `nativeMeasureMapping` is preserved when
+given. Each dimension record needs `id`, `label`, `dataType` and `type`, may add a
+nonnegative `distinctValueCount`, and may nest `lookups` — except that a lookup dimension
+cannot itself carry lookups. Passing these checks describes the source contract; it does
+not close Cube provisioning, refresh or allocation acceptance.
