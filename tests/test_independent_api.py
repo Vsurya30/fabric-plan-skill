@@ -213,6 +213,19 @@ class WorkflowRegressionTests(unittest.TestCase):
         with patch('runtime.workflow.Client', client):
             return provision(config, model, spec, directory)
 
+    def test_a_destination_without_a_plan_name_is_refused_before_any_request(self):
+        config, model, spec = self.inputs()
+        for name in (None, '', '   ', 7):
+            broken = dict(config)
+            if name is None:
+                broken.pop('name')
+            else:
+                broken['name'] = name
+            with self.subTest(name=name), patch('runtime.workflow.Client') as client, \
+                    self.assertRaisesRegex(ValueError, 'destination file needs a non-empty "name"'):
+                provision(broken, model, spec, self.directory / 'no-name')
+            client.assert_not_called()
+
     def test_public_create_contains_visibility_and_complete_grid(self):
         server = WorkflowServer()
         self.run_workflow(server, self.directory / 'create')

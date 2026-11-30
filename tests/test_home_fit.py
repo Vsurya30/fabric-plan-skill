@@ -128,6 +128,22 @@ class PublicHomeTransferTests(unittest.TestCase):
         self.assertFalse(place_home({'almHomeLayout': {'roles': [{'roleId': 'finance-team'}]}},
                                     self.layout, {'roleId': 'finance-team'}))
 
+    def test_a_malformed_transfer_object_is_refused(self):
+        for transfer in ('opaque', [], {'roles': {}}, {'roles': None}):
+            with self.subTest(transfer=transfer), self.assertRaisesRegex(ValueError, 'roles list'):
+                place_home({'almHomeLayout': transfer}, self.layout, {})
+
+    def test_an_existing_everyone_entry_is_updated_in_place(self):
+        entry = {'roleId': '__everyone__', 'homeLayoutEnabled': False, 'layoutData': {'items': [], 'rows': []},
+                 'retained': 'keep'}
+        properties = {'almHomeLayout': {'roles': [entry]}}
+        self.assertTrue(place_home(properties, self.layout, {}))
+        roles = properties['almHomeLayout']['roles']
+        self.assertEqual(len(roles), 1)
+        self.assertIs(roles[0], entry)
+        self.assertEqual((entry['homeLayoutEnabled'], entry['layoutData'], entry['retained']),
+                         (True, self.layout, 'keep'))
+
     def test_only_the_everyone_role_at_priority_one_transfers(self):
         for spec in ({'roleId': 'finance-team'}, {'order': 2}, {'order': '1'}, {'order': True}):
             properties = copy.deepcopy(self.properties)

@@ -93,6 +93,8 @@ def provision(config,model,spec,run):
     from .planning_presentation import application_defaults,check_application,build_application
     spec=application_defaults(model,spec)
     preflight(spec)
+    if not isinstance(config.get('name'),str) or not config['name'].strip():
+        raise ValueError('The destination file needs a non-empty "name": the Plan display name, equal to the spec name')
     if config['name']!=spec['name']: raise ValueError('Creation name and authored Plan name differ')
     if config.get('authorizedMutation') is not True: raise ValueError('Current user authorization required')
     signature=sha(dumps({'model':model,'spec':spec,'target':{k:config[k] for k in ('apiBase','workspaceId','name')}}))
