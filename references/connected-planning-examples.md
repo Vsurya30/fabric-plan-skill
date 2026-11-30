@@ -11,7 +11,7 @@ Start with one cell in the report you want to build. Which row members and colum
 | “Our partner uses its own item codes. Merchandising maintains the conversion sheet.” | **Mapping** uses the source key to find a row on the mapping sheet and returns the destination member from that row. |
 | “Every channel should use the full price we set for this product.” | **Repeat** supplies the same value to each eligible member of the extra destination dimension. |
 
-For a single source measure, add it from **From Sheets** to the receiving visual's **Values** and open **Map Dimensions**. When several Planning measures feed a single reported value, select the contributing measures in a reusable blend, add the blend to **Values** and configure the dimensions for each source. Keep quantities, rates and monetary amounts in distinct values when building calculations. The cases below use illustrative inputs and expected results. The saved examples and the scope of the available constructors are in the Blend dimension mapping guide.
+For a single source measure, add it from **From Sheets** to the receiving visual's **Values** and open **Map Dimensions**. When several Planning measures feed a single reported value, select the contributing measures in a reusable blend, add the blend to **Values** and configure the dimensions for each source. Keep quantities, rates and monetary amounts in distinct values when building calculations. The cases below use illustrative inputs and expected results. The worked examples and the scope of the available constructors are in the Blend dimension mapping guide.
 
 ## Retail demand planning — combine channel forecasts and price the demand
 
@@ -51,7 +51,7 @@ At Plant A, the Pump family has monthly demand of 90, 110 and 100 units in FY202
 
 | Source | Destination row rules | Destination column rules |
 | --- | --- | --- |
-| Procurement plans receipts by Warehouse, Vendor Item and supplier period | **Match** Warehouse. Use **Mapping** from Vendor Item through the item crosswalk to Item. | Use the calendar crosswalk to map the year-qualified supplier period to Fiscal Year and Fiscal Month. Select the corresponding return column for each destination dimension. |
+| Procurement plans receipts by Warehouse, Vendor Item and supplier period | **Match** Warehouse. Use **Mapping** from Vendor Item through the item crosswalk to Item. | Use the calendar crosswalk to map the year-qualified supplier period to Fiscal Year and Fiscal Month, with one mapping per destination dimension. Select the corresponding return column for each destination dimension. |
 | Logistics plans shipments by Warehouse, Item, Fiscal Year and Fiscal Month | **Match** both row dimensions. | **Match** Fiscal Year and Fiscal Month. |
 
 Suppose the item crosswalk maps vendor item 42 to Filter A and supplier period FY27-P03 maps to FY2027 March. At East warehouse, March opens with 120 cases, procurement expects 45 cases and logistics expects to ship 30. Closing inventory is **120 + 45 − 30 = 135 cases**. Carry 135 into the next opening balance. A quarter-end balance comes from the last closing snapshot in the quarter.

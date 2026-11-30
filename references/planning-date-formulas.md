@@ -2,6 +2,8 @@
 
 Choose the operation from the request: retrieve one period's value, aggregate a date window, or aggregate only qualifying values in that window. Resolve the measure, period grain, calendar, boundaries and conditions from the current report. Names such as `startDate`, `endDate` and `[Threshold]` below stand for bound inputs or expressions.
 
+Discovery matches a supported business prompt and reports the result as `formulaPattern` on the formula module. Its `${source}` and `${measure}` entries are roles for the author to bind, not measure names: replace each with the owning sheet's measure key or its resolved ID before building, which is why the patterns below also appear with `[Measure]` brackets.
+
 ## Construct a formula measure
 
 Start with the quantity the planner wants in one cell. Identify the source series, the row grain, and how to locate the source column. Use the business prompt table in the Planning date formula business use cases guides to match the request to a worked pattern. For arithmetic on current measures, bind each named input directly, for example `${quantity} * ${price}`. For context-dependent calculations, choose the reference from the wording:

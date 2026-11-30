@@ -11,7 +11,7 @@ For a multi-sheet report, see the industry examples guide. The retail example co
 - [Look up a destination member on a mapping sheet](#look-up-a-destination-member-on-a-mapping-sheet)
 - [Standalone From Sheets constant mapping](#standalone-from-sheets-constant-mapping)
 - [Standalone From Sheets attribute rollups](#standalone-from-sheets-attribute-rollups)
-- [Verified P&L example](#verified-pl-example)
+- [Worked P&L example](#worked-pl-example)
 - [Construct the definition](#construct-the-definition)
 
 ## Choose the rules
@@ -27,6 +27,8 @@ For a multi-sheet report, see the industry examples guide. The retail example co
 
 If a fixed destination member is ambiguous, resolve that business choice. For attribute rollups, resolve the classification column. Check units and sign conventions before combining sources. A missing shared dimension requires a different rule or a clarified mapping.
 
+The figures in the cases below come from the imported worked examples. This skill ships no blend export, so treat each amount as an expectation to re-check against your own plan.
+
 ## Repeat a product price across channels
 
 On **repeat source**, each ProductName has one **price**. On **repeat destination**, the rows are ProductName followed by ChannelName. Add **repeat source → price** from **From Sheets** to the destination's **Values**. Open **Map Dimensions** for the price, set ProductName to **Match** and ChannelName to **Repeat**, then apply. Each existing channel row receives the full price of its matched product.
@@ -38,7 +40,7 @@ On **repeat source**, each ProductName has one **price**. On **repeat destinatio
 
 Repeat controls the channel values. The destination's Sum aggregation adds those copies at the product subtotal. Use the channel rows to verify the unit price. For a revenue calculation, multiply each channel's volume by its repeated product price before totaling revenue.
 
-The saved standalone Planning mapping uses these rules in the source's `dimensions` array:
+The standalone Planning mapping for this case uses these rules in the source's `dimensions` array:
 
 ```json
 [
@@ -60,7 +62,7 @@ A planner forecasts by RegionName and ProductID and wants to show that forecast 
 
 For example, the mapping sheet pairs ID 1 with Product 0001. The source shows 2.10k on Canada East / 1. Check the destination forecast on Canada East / Product 0001 using the same display units. This one-to-one lookup changes the member label while preserving the source value and its region.
 
-The saved planning mapping has one source visual and uses its FORECAST measure ID. RegionName has a separate `match` rule. The following ProductName rule shows the portable fields with a placeholder for the lookup sheet's record UUID.
+The planning mapping in this case has one source visual and uses its FORECAST measure ID. RegionName has a separate `match` rule. The following ProductName rule shows the portable fields with a placeholder for the lookup sheet's record UUID.
 
 ```json
 {
@@ -78,13 +80,13 @@ The saved planning mapping has one source visual and uses its FORECAST measure I
 }
 ```
 
-Use `runtime.blend.planning_mapping_table`, or `construct-native mapping-table`, with the source and destination visual IDs, the source measure ID, and the target dimensions in visual order. Pass the lookup **sheet** ID as `mapping_sheet_id`, the shared output column identity as `member_dimension`, and the ordered input pairs as `source_match`. The helper covers the verified Planning-sheet case where the returned column and destination use the same qualified field. Merge the returned target group into `dimensionMappings[]` and bind the source forecast through From Sheets as in the attribute example below.
+Use `runtime.blend.planning_mapping_table`, or `construct-native mapping-table`, with the source and destination visual IDs, the source measure ID, and the target dimensions in visual order. Pass the lookup **sheet** ID as `mapping_sheet_id`, the shared output column identity as `member_dimension`, and the ordered input pairs as `source_match`. The helper covers the documented Planning-sheet case where the returned column and destination use the same qualified field, and it pins `memberColumn` and `targetColumn` to that one field, so a crosswalk feeding two destination dimensions needs one call per dimension. Merge the returned target group into `dimensionMappings[]` and bind the source forecast through From Sheets as in the attribute example below.
 
 ## Standalone From Sheets constant mapping
 
 The source plans quantity by RegionName and product Category. The receiving sheet has RegionName and AccountName on rows. Both use Year and MonthName on columns. Drag `quantityforecast` from **From Sheets** into **Values**, open **Map Dimensions**, set AccountName to **Constant**, and select **Gross Revenue** as the member. Use **Match** for RegionName, Year and MonthName, then apply.
 
-The saved standalone mapping uses the source forecast's stable measure ID with `measureType: "planning"`. Its account rule is:
+The standalone mapping in this case uses the source forecast's stable measure ID with `measureType: "planning"`. Its account rule is:
 
 ```json
 {"targetDimensionId":"DimAccount[AccountName]","method":"constant","member":"Gross Revenue"}
@@ -98,18 +100,18 @@ In the 2026 grid, Canada East’s four category forecasts sum to 233.90 thousand
 
 For “bring my account forecast into the summary by account type,” drag the forecast from **From Sheets** into the receiving visual's **Values**. Open the forecast's menu, choose **Map Dimensions**, set AccountType to **Attribute**, select **DimAccount → AccountType**, and match Year and MonthName. If both sheets break forecasts out by region, also match RegionName. Apply the mapping.
 
-| Source rows and forecast | Receiving rows | Rules in the saved definition | Result in the 2026 grid |
+| Source rows and forecast | Receiving rows | Rules in the portable definition | Result in the 2026 grid |
 | --- | --- | --- | --- |
 | AccountName, `accforecast` | AccountType | AccountType by attribute, Year and MonthName by match | Expense holds all 20.00 million because every contributing account has that type. |
 | RegionName × AccountName, `expforecast` | RegionName × AccountType | Same rules plus RegionName by match | Canada East Expense is 2.39 million, Canada West Expense is 2.46 million and the overall forecast is 20.00 million. |
 
-Both target mappings in the saved export use the following rule.
+Both target mappings in the worked case use the following rule.
 
 ```json
 {"targetDimensionId":"DimAccount[AccountType]","method":"attribute","attribute":{"table":"DimAccount","column":"DimAccount[AccountType]"}}
 ```
 
-Under `connectedPlanning/blend.json`, merge the group returned by `runtime.blend.planning_attribute_mapping`, or `construct-native attribute-mapping`, into `dimensionMappings[]` by target visual and then by `(measureType, measureId)`. Preserve other entries, including existing `blendMeasures[]`. The standalone mapping uses `measureType: "planning"` and the **source** measure's stable ID. The saved mappings omit optional `configVersion`. Resolve the ordinary From Sheets Values binding through F19. In these saved bindings, `sourceType` is `Visual`, `visualId` identifies the source visual, and `sourceId` equals the mapping's `measureId`. The receiving column also has its own distinct `measureGuid`.
+Under `connectedPlanning/blend.json`, merge the group returned by `runtime.blend.planning_attribute_mapping`, or `construct-native attribute-mapping`, into `dimensionMappings[]` by target visual and then by `(measureType, measureId)`. Preserve other entries, including existing `blendMeasures[]`. The mapping helpers take **visual record UUIDs**, use `measureType: "planning"` and the **source** measure's stable ID, and omit optional `configVersion`. The ordinary From Sheets Values binding is a different identity domain: `runtime.forecast_review.from_sheet_assignment` requires the **runtime** decimal visual ID, so its `sourceType` is `Visual`, its `visualId` is that runtime ID and its `sourceId` is the source column's own key. The receiving column also has its own distinct `measureGuid`. Passing a UUID to the binder, or a runtime ID to a mapping helper, is rejected rather than coerced.
 
 For example, given an existing regional SKU forecast and a summary sheet with Region, Family and Month, pass the target dimensions in visual order. Resolve the identifiers from the actual model and the source visual:
 
@@ -126,16 +128,16 @@ group = planning_attribute_mapping(
 
 The remaining target dimensions must be shared at compatible grain for this helper. Check that each family total reconciles with the source SKUs within the same region and month. For other combinations, consult the worked business cases and open review questions in the planning sheet rollup use cases guide.
 
-## Verified P&L example
+## Worked P&L example
 
-The employee sheet plans by EmployeeName and the product sheet by ProductName. The receiving P&L has AccountName on rows and Year and MonthName on columns. Its Values field contains one reusable blend, saved as `pandl`.
+The employee sheet plans by EmployeeName and the product sheet by ProductName. The receiving P&L has AccountName on rows and Year and MonthName on columns. Its Values field contains one reusable blend, named `pandl`.
 
-| Source measure | By Measure on DimAccount[AccountName] | Match on both sources | Observed 2026 blend value |
+| Source measure | By Measure on DimAccount[AccountName] | Match on both sources | Blend value in the case |
 |---|---|---|---|
 | employee / employeeforecast | Professional Services | DimMonth[Year], DimMonth[MonthName] | 300 million |
 | product / productforecast | Gross Revenue | DimMonth[Year], DimMonth[MonthName] | 500 million |
 
-The grid showed 800 million in All. The saved definition records the routing rules. The values come from the source plans.
+The case totals 800 million in All. The definition records the routing rules; the amounts come from the source plans.
 
 ## Construct the definition
 
@@ -173,9 +175,9 @@ part, assignment = planning_blend_from_visuals(
 
 The helper reads the destination grid’s `pivotAssignments`, in Rows order followed by Columns order. Each source must cover that exact set of dimensions. If the destination gains a dimension, choose its strategy for each source. A scenario used only as a filter contributes no axis rule. For a new blend, generate `blend_id` once as `"bm_" + uuid4().hex` and retain it across retries.
 
-- **Define the blend.** In `connectedPlanning/blend.json`, `blendMeasures[].sources[]` lists each Planning visual’s record UUID and its stable measure IDs as strings. Keep the same measure keys in `measureOptions` and `measureToMember`, including numeric-looking GUIDs.
+- **Define the blend.** In `connectedPlanning/blend.json`, `blendMeasures[].sources[]` lists each Planning visual’s record UUID and its stable measure IDs as strings. Both `measureOptions` and `measureToMember` are keyed by those same stable IDs, including numeric-looking GUIDs, so pass the build-spec keys to `planning_blend_from_visuals` and let it resolve them.
 - **Map it on the target.** Each `dimensionMappings[]` group belongs to a `targetVisualId`. Its `mappings[].measureId` is the reusable blend ID. The nested source records carry the dimension rules. The same blend can have different mappings on other visuals.
 - **Assign it to Values.** Use the returned assignment in the receiving visual’s `properties.pivotAssignments`. Its `id` and `sourceId` both equal the blend ID and its `sourceType` is `BlendMeasure`. Keep the destination’s other assignments and reconcile the grid’s dependent measure state through its normal authoring path. Assigning the blend alone leaves the visual asking for mappings.
 - **Compose and verify.** The helper returns a single-blend part and one Values assignment for local composition. On an existing plan, merge by blend ID and target visual/mapping identity, preserving unrelated records. Preserve existing versions and invalid states during round trips. Include the blend part independently of InfoBridge. For full Create requests keep the skill’s existing InfoBridge part last. After import, read back the definition, mappings and binding, then check the two member rows and the total against source values for the same period.
 
-The saved export verified the portable layout. The ALM importer resolves visual UUIDs after restoring sheets. Destination support for the Blend ALM part depends on `Pln_Core_AlmBlendDefinition`. The constructor prepares local JSON for a new, resolved mapping; it does not exercise a destination import.
+The helpers above build the portable layout, and no blend export ships with this skill to compare against. Destination support for a blend part is not exercised here: the constructors prepare local JSON for a new, resolved mapping and do not run an import, and the plan importer resolves visual UUIDs only after the sheets exist. Read back the definition, mappings and binding from a plan you authorize before relying on any figure above.

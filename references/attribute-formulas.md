@@ -2,15 +2,17 @@
 
 When a planner says “use the product brand and the region’s country in my formula,” keep the sheet at its intended grain. Register Brand under Product and Country under Region. Each cell’s Formula measure can then read both attributes. The result can appear in the grid, drive the formatting of another measure, control input eligibility, or serve several of those purposes together.
 
-## What the saved sheet shows
+## What the constructor writes
 
-The `attributes` sheet has ProductName and RegionName on Rows and Gross Revenue in Values. ProductName owns Brand, Category and Subcategory. RegionName owns Country, Continent and City. Its visible Formula measure, `refers to attribute`, reads four of the six attributes. In business terms, it returns 999 for Brand 1 products in the Home category and Essential subcategory in Canada or the USA. All other combinations take the 0 branch. For example, an otherwise identical product in Mexico takes the 0 branch.
+In the reference case, the sheet has ProductName and RegionName on Rows and Gross Revenue in Values. ProductName owns Brand, Category and Subcategory. RegionName owns Country, Continent and City. Its visible Formula measure, `refers to attribute`, reads four of the six attributes. In business terms, it returns 999 for Brand 1 products in the Home category and Essential subcategory in Canada or the USA. All other combinations take the 0 branch. For example, an otherwise identical product in Mexico takes the 0 branch.
 
-The export stores the assignments in both `properties.attributeColumns.items` and `properties.visualState.attributes.items`. Each item has a registration UUID, an owner table and column, and an attribute table and column. In `dataInput.json`, the Formula text uses `Attr_<unsigned decimal ID>`. For all four operands in the export, that number equals seed-zero XXH3-64 of the **registration UUID string**. Repeated references to Country use the same token. `visualState.manage_measures` controls whether the Formula measure is visible.
+`runtime.construct` writes the assignments to both `properties.attributeColumns.items` and `properties.visualState.attributes.items`. Each item has a registration UUID, an owner table and column, and an attribute table and column. In `dataInput.json`, `runtime.attribute_formulas.attribute_ref` renders each operand as `Attr_<unsigned decimal ID>`: seed-zero XXH3-64 of the **registration UUID string**, so repeated references to Country use the same token. `visualState.manage_measures` controls whether the Formula measure is visible.
 
 ## Build the binding
 
 For a fresh sheet, allocate one UUID per attribute registration and retain it with the sheet spec for retries. For an existing sheet, reuse the registration matching the owning visual, owner field and attribute field. Separate registrations can point to the same semantic column.
+
+A draft built with `plan.py build` carries the key through the sheet constructor and passes the structural checks. The resumable provisioning preflight does not list `attributes` among its sheet modules yet, so a spec sent through that route is refused with `Unconsumed/unsupported sheet modules: attributes`; construct the sheet locally instead.
 
 ```python
 from uuid import uuid4
@@ -35,7 +37,7 @@ sheet["measures"].append({
 })
 ```
 
-The saved example uses 999 as its positive result. This authoring example uses 1 so downstream rules can test a flag. Attribute references bind to the registration on the grid. References *to the Formula measure* use its measure key in the build spec, such as `${campaign}`, which resolves to `M_<measure ID>`.
+The reference case uses 999 as its positive result. This authoring example uses 1 so downstream rules can test a flag. Attribute references bind to the registration on the grid. References *to the Formula measure* use its measure key in the build spec, such as `${campaign}`, which resolves to `M_<measure ID>`.
 
 ## Use the same Formula measure three ways
 
