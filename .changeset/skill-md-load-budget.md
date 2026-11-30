@@ -17,6 +17,6 @@ audience: public
   composition and layout arithmetic, storage and measure defaults, Cube record fields, InfoBridge
   grain rules, forecast time boundaries, integrated variance field choice, roll-forward routing and
   the Power BI input contract.
-- `assets/catalog/api-contract-gaps.json` gains a `not-in-package` status plus four entries for
-  phases a sibling package reaches by name but this one does not ship, so an absent command is
-  reported as unavailable instead of being inferred from a passing build.
+- `assets/catalog/api-contract-gaps.json` gains two entries -- the bounded REST transaction phase as
+  `library-only` and the rules-service save as `no-public-route` -- so an absent named command is
+  reported through the route that does exist here instead of being inferred from a passing build.
