@@ -19,14 +19,23 @@ audience: public
   saved earlier is checkable without the construction object that produced it. The check covers the
   transferred content only, never rendered fit, stored values or calculations.
 - `provision` makes that read part of the create flow. After the Plan ID is known it issues one
-  public `getDefinition` export with a fresh journal label, so a retry re-reads the target instead of
-  replaying a cached response, and records the outcome as `home.persistence`:
-  `verified-in-saved-read`, `not-in-saved-read`, or `read-failed` when the definition could not be
-  read at all. The last two become a `home-readback` phase error, which keeps the Plan ID and the run
-  directory and marks the original scope incomplete. Nothing here writes to reconcile a read: the
-  create is not repeated, and an unconfirmed layout is reported, not repointed into another role. A
-  role-specific request has no published content to read, so its read is skipped and persistence is
-  `not-applicable`.
+  public `getDefinition` export through the new `runtime.transport.fresh_export` and records the
+  outcome as `home.persistence`: `present-in-saved-read` when the target kept the layout,
+  `not-in-saved-read` when the read carries a different layout or none, and `read-failed` when the
+  definition could not be read at all. The last two become a `home-readback` phase error, `failed` for
+  an observed difference and `unverified` for a read that could not be made, and its text names the
+  resumable path: the run keeps its Plan ID and directory. `read-failed` means the run
+  could not observe the saved definition, not that the target rejected it. Nothing here writes to
+  reconcile a read: the create is not repeated, and an unconfirmed layout is reported, not repointed
+  into another role. A role-specific request has no published content to read, so its read is skipped
+  and persistence is `not-applicable`.
+- `fresh_export` gives a definition read a journal label no earlier run wrote, which is what makes a
+  retry re-read the target instead of replaying a cached response. `plan_operation`'s update baseline,
+  which already needed that property, now asks for it the same way.
+- `home_content_matches` now compares values rather than JSON number forms. A saved export decodes
+  exact numbers as `Decimal` while a layout authored in Python, or read from a `--home` file, holds
+  floats, so a form-sensitive comparison could report a layout the target kept as one it lost. The
+  same care the dashboard geometry audit applies to rectangles applies to the transferred document.
 - Home content now has to agree with itself. `check_application_defaults` refuses a definition whose
   placed Everyone layout differs from the layout under review, so an authored edit cannot reach the
   definition while the review grades a different document, and `provision` reports
@@ -49,7 +58,7 @@ audience: public
   which have no public route in this package. Create-time evidence separates the two claims too: the
   record says the layout was placed in the submitted definition and, separately, whether a saved read
   of the created Plan still carries it.
-- The runtime ratchet moves to 10,331 lines with the capabilities named above; no module and no
+- The runtime ratchet moves to 10,333 lines with the capabilities named above; no module and no
   subcommand was added.
 
 ### Not ported

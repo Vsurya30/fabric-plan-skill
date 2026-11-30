@@ -5,7 +5,7 @@ from unittest.mock import patch
 from runtime.surfaces import home_item, home_layout, lexical
 from runtime.home_fit import (audit_home_fit, home_content_matches, place_home, published_home,
                                 readable_home_layout, require_published_home)
-from runtime.codec import load, save
+from runtime.codec import dumps, load, loads, pack, save, unpack
 from runtime.planning_presentation import build_application
 from runtime.validate import schema_report
 from runtime.workflow import compile_home
@@ -174,6 +174,19 @@ class PublicHomeTransferTests(unittest.TestCase):
         self.assertEqual(roles[0]['layoutData'], built['home'])
         self.assertEqual(published_home(built['raw']), built['home'])
         self.assertEqual(built['defaultsCheck']['homeContent'], 'passed-in-definition')
+
+    def test_the_saved_read_comparison_is_on_values_not_number_forms(self):
+        # A saved export decodes exact numbers as Decimal while an authored layout holds floats, and a
+        # --home file can carry either. Geometry reaches no compiled layout today, so a form-sensitive
+        # comparison would quietly report a layout the target kept as lost.
+        authored = {'items': [], 'rows': [{'id': 'r1', 'itemIds': [], 'widths': [333.3, 666.7], 'height': 120.5}]}
+        saved = {'planProperties.json': {'properties': {'almHomeLayout': {'roles': [
+            {'roleId': '__everyone__', 'homeLayoutEnabled': True, 'layoutData': loads(dumps(authored))}]}}}}
+        self.assertTrue(home_content_matches(saved, authored))
+        moved = {'items': [], 'rows': [{'id': 'r1', 'itemIds': [], 'widths': [333.3, 666.7], 'height': 121}]}
+        self.assertFalse(home_content_matches(saved, moved))
+        built = self.built()
+        self.assertTrue(home_content_matches(unpack(pack(built['raw'])), built['home']))
 
     def test_a_definition_carrying_a_different_layout_fails_the_default_check(self):
         from runtime.application_defaults import check_application_defaults

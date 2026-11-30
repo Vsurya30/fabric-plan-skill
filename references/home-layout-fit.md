@@ -1,6 +1,6 @@
 # Native Home: readable content and layout sizing
 
-Use this when preparing Home content for a new or existing Plan. Native Home rows are separate from Intelligence dashboard rectangles, visual grid coordinates and HTML/CSS. Preserve existing rich-text, role and asset content. Everyone Home content travels in the definition the public create publishes, and the create flow reads the saved definition back to confirm it; role-specific content has no public publication route in this package: prepare and check it locally, publish only Home visibility, and report the role content as not published.
+Use this when preparing Home content for a new or existing Plan. Native Home rows are separate from Intelligence dashboard rectangles, visual grid coordinates and HTML/CSS. Preserve existing rich-text, role and asset content. Everyone Home content travels in the definition the public create publishes, and the create flow reads the saved definition back to see whether it survived; role-specific content has no public publication route in this package: prepare and check it locally, publish only Home visibility, and report the role content as not published.
 
 ## Authoring defaults
 
@@ -44,10 +44,13 @@ is the transferred content. A legacy visibility flag alone is not evidence that 
 export and returns nothing when it is absent, disabled or belongs to another role.
 `runtime.home_fit.require_published_home` compares a saved read with the layout you authored.
 `provision` calls it on the created Plan once through the public `getDefinition` route and records
-the result as `home.persistence` in `acceptance.json`: `verified-in-saved-read` when the target kept
-the layout, `not-in-saved-read` when the read carries something else and `read-failed` when the
-definition could not be read. Either of the last two becomes a `home-readback` phase error, so the
-run keeps its Plan ID and directory and the same command re-reads without creating another Plan.
+the result as `home.persistence` in `acceptance.json`: `present-in-saved-read` when the target kept
+the layout, `not-in-saved-read` when the read carries a different layout or none, and `read-failed`
+when the definition could not be read at all. Either of the last two becomes a `home-readback` phase
+error, `failed` for an observed difference and `unverified` for a read that could not be made, and the
+run keeps its Plan ID and directory so the same command re-reads without creating another Plan.
+`read-failed` says the run could not observe the saved definition, which is not
+evidence the target rejected the layout.
 `audit-definition --home home.json` makes the same comparison for any export you review yourself. The
 transfer covers Everyone at priority 1; it neither adds a custom role nor changes role priority.
 Placement in the create request is not evidence the service accepted it: target ALM Home support and

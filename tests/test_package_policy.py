@@ -53,14 +53,18 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # workflow separates published Everyone content from unpublished role-specific content (+5). No
 # module and no subcommand was added; audit-definition --home reaches the readback and the routing
 # catalog advertises the callables.
-# +23 lines for the saved Home read inside the create flow: home_readback in runtime.workflow (+17) exports
-# the created Plan once through the public getDefinition route and compares what the target stored with the
-# layout that was authored for Everyone, because placement in the create request is not evidence of storage.
-# The +1 import is the fresh journal label that makes a retry a new read, and the +5 in provision record the
-# outcome as home.persistence plus a home-readback phase error: a read that cannot be made is a finding,
-# never a write or a second Plan. No module, subcommand or route was added; audit-definition --home stays the
-# standalone check for any export reviewed on its own.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10331, "subcommands": 49}
+# +39 lines for the saved Home read inside the create flow. home_readback in runtime.workflow (+25, including
+# the branch that records the outcome) exports the created Plan once through the public getDefinition route
+# and compares what the target stored with the layout that was authored for Everyone, because placement in
+# the create request is not evidence of storage. acceptance.json's home.persistence then reads
+# present-in-saved-read, not-in-saved-read, read-failed, or not-applicable for a role-specific request that
+# has nothing published to read, and the finding carries the resumable path. runtime.transport gains
+# fresh_export (+3), the one-label-per-attempt shape its update baseline already used, so a retry re-reads
+# the target instead of replaying a cached response. runtime.home_fit gains a value-form comparison (+11):
+# a saved export decodes exact numbers as Decimal while an authored or --home layout holds floats, and
+# reporting a layout the target kept as one it lost is worse than the number-form difference it replaces.
+# No module, subcommand or route was added; audit-definition --home stays the standalone check of any export.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10347, "subcommands": 49}
 
 
 def cli_subcommands():

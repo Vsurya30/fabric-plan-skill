@@ -784,7 +784,7 @@
     },
     "home-fit": {
       "phase": "local",
-      "description": "Build readable native Home content, audit or assert its layout fit, and place or verify the Everyone Home in the public definition.",
+      "description": "Build readable native Home content, audit or assert its layout fit, and place or read back the Everyone Home in the public definition.",
       "inputs": "Saved Home layout items and rows, plus the reading content width; verification takes a decoded definition and the authored layout.",
       "command": "python scripts/plan.py audit-definition raw.json --out audit.json --home home.json",
       "symbols": [

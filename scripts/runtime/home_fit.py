@@ -6,6 +6,7 @@ Widths are pixel dimensions, not percentages or Intelligence grid units. The
 not server schema limits. Unknown viewport => full-width stacked text.
 """
 import copy, math
+from .codec import dumps, loads
 
 TEXT_TYPES = {'text', 'header-image-text'}
 EVERYONE = '__everyone__'
@@ -135,9 +136,19 @@ def published_home(raw):
     return layout if isinstance(layout, dict) else None
 
 
+def _as_saved(value):
+    """Put an authored document into the number form a saved read decodes, so agreement is on values."""
+    return loads(dumps(value))
+
+
 def home_content_matches(raw, layout):
-    """True when a definition read carries exactly the layout that was authored for Everyone."""
-    return isinstance(layout, dict) and published_home(raw) == layout
+    """True when a definition read carries exactly the layout that was authored for Everyone.
+
+    A saved export decodes exact JSON numbers as Decimal while a layout authored in Python, or read
+    from a `--home` file, holds floats. Comparing values rather than number forms keeps a saved-then-
+    reloaded document and the document it came from the same claim.
+    """
+    return isinstance(layout, dict) and published_home(raw) == _as_saved(layout)
 
 
 def require_published_home(expected, raw, label):
