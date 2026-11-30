@@ -784,13 +784,16 @@
     },
     "home-fit": {
       "phase": "local",
-      "description": "Build readable native Home content and audit or assert its layout fit.",
-      "inputs": "Saved Home layout items and rows, plus the reading content width.",
-      "command": null,
+      "description": "Build readable native Home content, audit or assert its layout fit, and place or verify the Everyone Home in the public definition.",
+      "inputs": "Saved Home layout items and rows, plus the reading content width; verification takes a decoded definition and the authored layout.",
+      "command": "python scripts/plan.py audit-definition raw.json --out audit.json --home home.json",
       "symbols": [
         "runtime.home_fit.readable_home_layout",
         "runtime.home_fit.audit_home_fit",
-        "runtime.home_fit.assert_home_fit"
+        "runtime.home_fit.assert_home_fit",
+        "runtime.home_fit.place_home",
+        "runtime.home_fit.published_home",
+        "runtime.home_fit.require_published_home"
       ]
     },
     "maintenance-shell": {

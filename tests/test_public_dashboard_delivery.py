@@ -220,12 +220,20 @@ class SavedGeometryIntentTests(unittest.TestCase):
 
     def test_a_fractional_coordinate_survives_the_recorded_baseline(self):
         raw = self.saved()
-        raw[f"sheets/{self.page}/visuals/{self.tile}/properties.json"]['properties']['position']['x'] = 48.1
+        # Construction GUIDs are random per build, so the tile is chosen by the room it has on the
+        # canvas: a fraction that also pushed a tile past its edge would report bounds drift, not the
+        # number encoding this check is about.
+        record = self.intent['dashboards'][self.page]
+        tile, box = max(record['tiles'].items(),
+                        key=lambda item: record['canvas']['width'] - item[1]['x'] - item[1]['width'])
+        fraction = box['x'] + decimal.Decimal('0.1')
+        self.assertGreater(record['canvas']['width'] - box['x'] - box['width'], 1)
+        raw[f"sheets/{self.page}/visuals/{tile}/properties.json"]['properties']['position']['x'] = float(fraction)
         with tempfile.TemporaryDirectory() as run:
             save(Path(run)/'intent.json', capture_geometry(raw))
             save(Path(run)/'export.json', raw)
             intent, exported = load(Path(run)/'intent.json'), load(Path(run)/'export.json')
-        self.assertEqual(intent['dashboards'][self.page]['tiles'][self.tile]['x'], decimal.Decimal('48.1'))
+        self.assertEqual(intent['dashboards'][self.page]['tiles'][tile]['x'], fraction)
         self.assertEqual(audit_geometry(exported, intent)['status'], 'passed')
 
     def test_an_intent_from_another_reader_version_is_refused(self):

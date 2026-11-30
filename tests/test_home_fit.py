@@ -1,8 +1,16 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))  # runtime/ importable under unittest and pytest
-import copy, math, unittest
-from runtime.surfaces import home_item, home_layout
-from runtime.home_fit import audit_home_fit, readable_home_layout
+import copy, math, tempfile, unittest
+from pathlib import Path
+from unittest.mock import patch
+from runtime.surfaces import home_item, home_layout, lexical
+from runtime.home_fit import (audit_home_fit, home_content_matches, place_home, published_home,
+                                readable_home_layout, require_published_home)
+from runtime.codec import load, save
+from runtime.planning_presentation import build_application
+from runtime.validate import schema_report
 from runtime.workflow import compile_home
+
+ROOT = Path(__file__).resolve().parents[1]
 
 class HomeFitTests(unittest.TestCase):
     def setUp(self):
@@ -80,5 +88,141 @@ class HomeFitTests(unittest.TestCase):
         self.assertEqual(len(result['rows']), 2)
         with self.assertRaises(ValueError):
             readable_home_layout([hero, self.items[0]], [{'itemIds': [hero['id'], self.items[0]['id']]}], 1000)
+
+class PublicHomeTransferTests(unittest.TestCase):
+    def setUp(self):
+        self.layout = readable_home_layout([
+            home_item('text', 'Market review desk', 'Start with the regional estimates, then review the outlook.'),
+            home_item('preview-cards', columns=3)])
+        self.properties = {'homeLayout': {'show': True}, 'retained': 'keep'}
+
+    def placed(self, spec=None):
+        properties = copy.deepcopy(self.properties)
+        place_home(properties, self.layout, {'roleId': '__everyone__', 'order': 1} if spec is None else spec)
+        return properties
+
+    def test_placement_writes_the_enabled_everyone_entry(self):
+        properties = self.placed()
+        roles = properties['almHomeLayout']['roles']
+        self.assertEqual([role['roleId'] for role in roles], ['__everyone__'])
+        self.assertTrue(roles[0]['homeLayoutEnabled'])
+        self.assertEqual(roles[0]['layoutData'], self.layout)
+        self.assertEqual(properties['homeLayout'], self.properties['homeLayout'])
+        self.assertEqual(properties['retained'], 'keep')
+        self.assertEqual(published_home({'planProperties.json': {'properties': properties}}), self.layout)
+
+    def test_the_authored_layout_is_copied_into_the_definition(self):
+        roles = self.placed()['almHomeLayout']['roles']
+        self.assertIsNot(roles[0]['layoutData'], self.layout)
+        self.assertIsNot(roles[0]['layoutData']['rows'], self.layout['rows'])
+
+    def test_a_second_role_or_a_foreign_entry_is_refused(self):
+        for roles in ([None], [{'roleId': 'finance-team'}], [{'roleId': '__everyone__'}] * 2,
+                      [{'roleId': '__everyone__', 'layoutData': 'opaque'}]):
+            properties = {'almHomeLayout': {'roles': roles}}
+            with self.subTest(roles=roles), self.assertRaisesRegex(ValueError, 'almHomeLayout'):
+                place_home(properties, self.layout, {})
+        # An export declaring no role entry still receives the Everyone layout.
+        self.assertTrue(place_home({'almHomeLayout': {'roles': []}}, self.layout, {}))
+        self.assertTrue(place_home({}, self.layout, {}))
+        self.assertFalse(place_home({'almHomeLayout': {'roles': [{'roleId': 'finance-team'}]}},
+                                    self.layout, {'roleId': 'finance-team'}))
+
+    def test_only_the_everyone_role_at_priority_one_transfers(self):
+        for spec in ({'roleId': 'finance-team'}, {'order': 2}, {'order': '1'}, {'order': True}):
+            properties = copy.deepcopy(self.properties)
+            with self.subTest(spec=spec):
+                self.assertFalse(place_home(properties, self.layout, spec))
+                self.assertNotIn('almHomeLayout', properties)
+
+    def test_a_layout_without_item_or_row_lists_is_refused(self):
+        for layout in (None, {'items': []}, {'rows': []}):
+            with self.subTest(layout=layout), self.assertRaisesRegex(ValueError, 'item and row lists'):
+                place_home({}, layout, {})
+
+    def test_readback_reports_a_published_layout_or_nothing(self):
+        self.assertIsNone(published_home({}))
+        self.assertIsNone(published_home({'planProperties.json': {'properties': self.properties}}))
+        for entry in ({'roleId': '__everyone__'},
+                      {'roleId': '__everyone__', 'homeLayoutEnabled': False, 'layoutData': self.layout},
+                      {'roleId': '__everyone__', 'homeLayoutEnabled': True, 'layoutData': []}):
+            raw = {'planProperties.json': {'properties': {'almHomeLayout': {'roles': [entry]}}}}
+            with self.subTest(entry=sorted(entry)):
+                self.assertIsNone(published_home(raw))
+                with self.assertRaisesRegex(ValueError, 'does not carry the authored'):
+                    require_published_home(self.layout, raw, 'Market review')
+
+    def test_readback_requires_the_layout_that_was_authored(self):
+        raw = {'planProperties.json': {'properties': self.placed()}}
+        evidence = require_published_home(self.layout, raw, 'Market review')
+        self.assertEqual(evidence['status'], 'passed-definition-home-content')
+        self.assertEqual(evidence['source'], 'definition-read')
+        self.assertEqual(evidence['rendering'], 'not-tested')
+        for other in (None, {'items': [], 'rows': []},
+                      {**self.layout, 'rows': [dict(self.layout['rows'][0], height=400)]}):
+            with self.subTest(layout=other), self.assertRaisesRegex(ValueError, 'does not carry the authored'):
+                require_published_home(other, raw, 'Market review')
+
+    def built(self):
+        return build_application(load(ROOT / 'assets/fixtures/context-dashboard-model.json'),
+                                load(ROOT / 'assets/fixtures/context-dashboard-spec.json'))
+
+    def test_the_authored_home_lands_in_the_published_definition(self):
+        built = self.built()
+        roles = built['raw']['planProperties.json']['properties']['almHomeLayout']['roles']
+        self.assertEqual([role['roleId'] for role in roles], ['__everyone__'])
+        self.assertEqual(roles[0]['layoutData'], built['home'])
+        self.assertEqual(published_home(built['raw']), built['home'])
+        self.assertEqual(built['defaultsCheck']['homeContent'], 'passed-in-definition')
+
+    def test_a_definition_carrying_a_different_layout_fails_the_default_check(self):
+        from runtime.application_defaults import check_application_defaults
+        built = self.built()
+        self.assertTrue(home_content_matches(built['raw'], built['home']))
+        published_home(built['raw'])['rows'][0]['height'] = 400
+        self.assertFalse(home_content_matches(built['raw'], built['home']))
+        with self.assertRaisesRegex(ValueError, 'differs from the authored layout'):
+            check_application_defaults(built['raw'], built['home'])
+
+    def test_the_transfer_reads_as_a_reviewed_native_extension(self):
+        built = self.built()
+        rows = [row for row in schema_report(built['raw']) if row['path'] == 'planProperties.json']
+        self.assertEqual([row['status'] for row in rows], ['passed-native-extension'])
+        self.assertIn('almHomeLayout', rows[0]['reason'])
+        # An export carrying the richer homeLayout object is a native form too, not a conflict.
+        built['raw']['planProperties.json']['properties']['homeLayout'] = {'show': True, 'layoutOrder': 1}
+        rows = [row for row in schema_report(built['raw']) if row['path'] == 'planProperties.json']
+        self.assertEqual([row['status'] for row in rows], ['passed-native-extension'])
+        self.assertIn('homeLayout', rows[0]['reason'])
+        self.assertEqual(built['raw']['planProperties.json']['properties']['homeLayout'],
+                         {'show': True, 'layoutOrder': 1})
+
+class PublicHomeCommandTests(unittest.TestCase):
+    def test_audit_definition_confirms_a_saved_home_layout(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from plan import main
+        built = build_application(load(ROOT / 'assets/fixtures/context-dashboard-model.json'),
+                                 load(ROOT / 'assets/fixtures/context-dashboard-spec.json'))
+        with tempfile.TemporaryDirectory() as run:
+            root = Path(run)
+            save(root / 'raw.json', built['raw'])
+            save(root / 'home.json', built['home'])
+            base = ['scripts/plan.py', 'audit-definition', str(root / 'raw.json'), '--out', str(root / 'audit.json')]
+            with patch.object(sys, 'argv', base + ['--home', str(root / 'home.json')]), redirect_stdout(StringIO()):
+                main()
+            self.assertEqual(load(root / 'audit.json')['everyoneHome']['status'], 'passed-definition-home-content')
+
+            edited = copy.deepcopy(built['home'])
+            next(item for item in edited['items'] if item['type'] == 'text')['instanceState']['text']['title'] = \
+                lexical('Rewritten somewhere else')
+            save(root / 'other.json', edited)
+            with patch.object(sys, 'argv', base + ['--home', str(root / 'other.json')]), \
+                    redirect_stdout(StringIO()), self.assertRaisesRegex(ValueError, 'does not carry the authored'):
+                main()
+
+            with patch.object(sys, 'argv', base), redirect_stdout(StringIO()):
+                main()
+            self.assertNotIn('everyoneHome', load(root / 'audit.json'))
 
 if __name__ == '__main__': unittest.main()

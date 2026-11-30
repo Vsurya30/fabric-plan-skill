@@ -182,7 +182,7 @@ class IndependentApiTests(unittest.TestCase):
 class WorkflowRegressionTests(unittest.TestCase):
     setUp = IndependentApiTests.setUp
 
-    def inputs(self):
+    def inputs(self, home=None):
         model = load(ROOT / 'assets/fixtures/model.json')
         spec = {'name': 'Synthetic Capacity', 'requiredCapabilities': [
             'planning.numeric', 'planning.native-measure', 'planning.conditional-edit-policy'],
@@ -191,12 +191,14 @@ class WorkflowRegressionTests(unittest.TestCase):
                     {'key': 'allowed', 'kind': 'Native', 'source': 'Metrics[CanEdit]', 'label': 'CanEdit'},
                     {'key': 'hours', 'kind': 'DataInput', 'label': 'Available Hours',
                      'min_value': {'Static': 0}, 'allow_input': {'BasedOnFormula': '${allowed} > 0'}}]}]}
+        if home:
+            spec['home'] = home
         config = {'apiBase': 'https://api.fabric.microsoft.com/v1',
             'workspaceId': 'workspace', 'name': spec['name'], 'tokenEnvironment': TOKEN_ENV, 'authorizedMutation': True}
         return config, model, spec
 
-    def run_workflow(self, server, directory):
-        config, model, spec = self.inputs()
+    def run_workflow(self, server, directory, home=None):
+        config, model, spec = self.inputs(home)
         def client(base, env, allowed=None, journal=None):
             return Client(base, env, allowed, journal, server.public, sleep=lambda seconds: None)
         with patch('runtime.workflow.Client', client):
@@ -234,17 +236,36 @@ class WorkflowRegressionTests(unittest.TestCase):
                 self.run_workflow(server, directory)
             self.assertEqual((server.creates, server.updates), (1, 0))
 
-    def test_public_create_reports_role_specific_home_gap(self):
+    def test_public_create_publishes_everyone_home_content(self):
+        from runtime.home_fit import published_home
         server = WorkflowServer()
         result = self.run_workflow(server, self.directory / 'public-only')
         self.assertEqual(result['home']['visibility'], 'public-create')
-        self.assertEqual(result['home']['content'], 'constructed-locally-not-published')
-        self.assertEqual(result['phaseErrors'][0]['status'], 'unsupported')
-        self.assertFalse(result['originalScopeComplete'])
+        self.assertEqual(result['home']['content'], 'passed-in-definition')
+        self.assertEqual(result['home']['persistence'], 'not-read-back-in-create')
+        self.assertEqual(result['phaseErrors'], [])
+        self.assertTrue(result['originalScopeComplete'])
         self.assertEqual(result['dashboards'][0]['geometrySource'], 'public-create')
         self.assertEqual(result['dashboardIntent'], 'dashboard-intent.json')
+        roles = server.raw['planProperties.json']['properties']['almHomeLayout']['roles']
+        self.assertEqual([role['roleId'] for role in roles], ['__everyone__'])
+        self.assertEqual(published_home(server.raw), roles[0]['layoutData'])
         intent = load(self.directory / 'public-only' / 'dashboard-intent.json')
         self.assertEqual(audit_geometry(server.raw, intent)['status'], 'passed')
+
+    def test_role_specific_home_stays_local_and_is_reported(self):
+        from runtime.home_fit import published_home
+        server = WorkflowServer()
+        result = self.run_workflow(server, self.directory / 'role-home', {
+            'blocks': [{'key': 'intro', 'type': 'text', 'title': 'Region', 'description': 'Start here.'},
+                       {'key': 'cards', 'type': 'preview-cards'}],
+            'rows': [{'blocks': ['intro']}, {'blocks': ['cards']}], 'roleId': 'finance-team', 'order': 2})
+        self.assertEqual(result['home']['roleId'], 'finance-team')
+        self.assertEqual(result['home']['content'], 'constructed-locally-not-published')
+        self.assertEqual([error['phase'] for error in result['phaseErrors']], ['home-role-content'])
+        self.assertFalse(result['originalScopeComplete'])
+        self.assertIsNone(published_home(server.raw))
+        self.assertTrue(server.raw['planProperties.json']['properties']['homeLayout']['show'])
 
     def test_hidden_dashboard_is_rejected_before_create(self):
         from runtime.application_defaults import require_business_navigation

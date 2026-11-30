@@ -45,7 +45,7 @@ def build_parser():
     mb.add_argument('--input',required=True);mb.add_argument('--out',required=True)
     ac=sp.add_parser('check-application-presentation',help='Offline required rich-dashboard coverage for every Planning owner')
     ac.add_argument('--input',required=True);ac.add_argument('--out',required=True)
-    ad=sp.add_parser('check-application-defaults',help='Check typography, dashboard coverage, public Home visibility and a local Home layout; does not publish role-specific content')
+    ad=sp.add_parser('check-application-defaults',help='Check typography, dashboard coverage, public Home visibility and Home content; role-specific Home content stays local')
     ad.add_argument('--input',required=True);ad.add_argument('--home',required=True);ad.add_argument('--out',required=True)
     for command,pi_help in (
         ('check-planning-properties','Report complete-formatting gaps and non-canonical semantic names; preserves IDs and stored values'),
@@ -61,7 +61,7 @@ def build_parser():
     d=sp.add_parser('decode',help='Unpack a definition envelope into its parts and recorded hashes; local files'); d.add_argument('envelope'); d.add_argument('--out',required=True)
     e=sp.add_parser('encode',help='Pack a raw definition into an envelope after the stored-value check'); e.add_argument('raw'); e.add_argument('--out',required=True)
     a=sp.add_parser('audit-layout',help='Report dashboard tile overlaps and gaps from a saved layout response'); a.add_argument('response'); a.add_argument('--gap',type=float,default=0)
-    da=sp.add_parser('audit-definition',help='Audit a raw definition to a findings file; runtime behavior is verified separately'); da.add_argument('raw'); da.add_argument('--out',required=True); da.add_argument('--capture-intent'); da.add_argument('--intent')
+    da=sp.add_parser('audit-definition',help='Audit a raw definition to a findings file; --home confirms the saved Everyone Home layout; runtime behavior is verified separately'); da.add_argument('raw'); da.add_argument('--out',required=True); da.add_argument('--capture-intent'); da.add_argument('--intent'); da.add_argument('--home')
     r=sp.add_parser('reference',help='Print a bundled reference guide, its heading list, or one heading section'); r.add_argument('name'); r.add_argument('--heading'); r.add_argument('--list',action='store_true')
     t=sp.add_parser('test',help='Run the unittest suite in a separate process; nothing ships live calls there')
     fre=sp.add_parser('forecast-repair',help='Prepare a scoped ALM update from a working reference sheet')
@@ -270,6 +270,10 @@ def main():
         if args.intent:
             report['dashboardGeometry']=audit_geometry(raw,load(args.intent))
             print('Saved dashboard geometry compared with the reviewed intent.')
+        if args.home:
+            from runtime.home_fit import require_published_home
+            report['everyoneHome']=require_published_home(load(args.home),raw,args.raw)
+            print('Everyone Home layout confirmed in the definition.')
         save(args.out,report);print('Saved definition audit; runtime behavior remains separate.')
     elif args.cmd=='reference':
         name=safe_path(args.name)

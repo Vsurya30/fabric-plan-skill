@@ -44,7 +44,16 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # owners is refused rather than resolved by sheet order, and non-finite or collapsed rectangles become
 # findings. No module and no subcommand was added; audit-definition reaches both callables and the
 # routing catalog advertises them.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10236, "subcommands": 49}
+# +72 lines for the public Everyone Home transfer: place_home, published_home, home_content_matches
+# and require_published_home in runtime.home_fit (+57) write the authored layout into
+# almHomeLayout.roles and read it back, because the public definition carries that content and no
+# create-time check could otherwise confirm it survived. build_application places it (+2),
+# validate normalizes both object-form Home fields the pinned schema types as strings (+3),
+# application_defaults refuses a placed layout that no longer matches the authored one (+5) and
+# workflow separates published Everyone content from unpublished role-specific content (+5). No
+# module and no subcommand was added; audit-definition --home reaches the readback and the routing
+# catalog advertises the callables.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10308, "subcommands": 49}
 
 
 def cli_subcommands():

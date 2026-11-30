@@ -8,7 +8,7 @@ from .codec import load,save,sha,dumps,pack
 from .transport import Client,plan_operation
 from .validate import validate_plan,require_public_schema_acceptance
 from .surfaces import home_item,home_layout
-from .home_fit import readable_home_layout
+from .home_fit import EVERYONE, home_content_matches, readable_home_layout
 
 SUPPORTED={'planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
            'planning.pivots','planning.conditional-edit-policy','planning.dimension-id-mapping','planning.filter-context',
@@ -35,7 +35,7 @@ def preflight(spec):
         h=spec['home'];order=h.get('order',1)
         if isinstance(order,bool) or not isinstance(order,int) or order<0: raise ValueError('Invalid Home priority')
         if not isinstance(h.get('show',True),bool): raise ValueError('Home visibility must be Boolean')
-        if not isinstance(h.get('roleId','__everyone__'),str) or not h.get('roleId','__everyone__'): raise ValueError('Home role identity required')
+        if not isinstance(h.get('roleId',EVERYONE),str) or not h.get('roleId',EVERYONE): raise ValueError('Home role identity required')
         if any(b['type'] not in ('text','preview-cards') for b in spec['home']['blocks']):
             raise ValueError('API_CONSTRUCTION_GAP: Home uploaded assets/advanced nodes')
     return {'status':'passed-construction-subset','runtimeAcceptance':'separate'}
@@ -51,9 +51,14 @@ def compile_home(spec):
     return readable_home_layout(items,rows,content_width_px=spec.get('contentWidthPx'))
 
 def home_delivery(authored):
+    # The definition itself decides: an Everyone layout placed by build is published content,
+    # while a role or priority outside the public transfer stays local.
+    published=home_content_matches(authored['raw'],authored.get('home'))
     return {'visibility':'public-create', 'show':authored['raw']['planProperties.json']['properties']['homeLayout']['show'],
-            'roleId':authored['homeSpec']['roleId'], 'content':'constructed-locally-not-published',
-            'gap':'Role-specific Home content and priority cannot be published through the documented public Plan transport.'}
+            'roleId':authored['homeSpec']['roleId'],
+            'content':'passed-in-definition' if published else 'constructed-locally-not-published',
+            'persistence':'not-read-back-in-create',
+            'gap':None if published else 'Role-specific Home content and priority cannot be published through the documented public Plan transport.'}
 
 def provision(config,model,spec,run):
     from .scope import prepare_scope
@@ -111,7 +116,7 @@ def provision(config,model,spec,run):
     from .public_alignment import check_placements
     dashboards=[check_placements(authored['raw'], d) for d in authored.get('dashboardIdentities', [])]
     home=home_delivery(authored)
-    phase_errors=[{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
+    phase_errors=[] if home['gap'] is None else [{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
     defaults=require_delivery_phases(authored,home_visible=home['show'],dashboard_geometry=[d['sheetGuid'] for d in dashboards],
         dashboard_visibility=[s['recordGuid'] for s in authored['raw']['definition.json']['sheets'] if s['sheetType']=='REPORTING' and not s['isHidden']])
     evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),

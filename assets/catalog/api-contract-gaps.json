@@ -14,9 +14,10 @@
       "status": "no-public-route",
       "request": "Publish role-specific Home cards, priorities or layout order.",
       "reason": "No public Plan definition route; the older package reached this through a workload access route.",
-      "publicPart": "Public Home visibility is set in the create request; card content can be prepared locally but not published.",
+      "publicPart": "Home visibility and the authored Everyone layout (almHomeLayout.roles) are set in the create request and confirmed from a saved read; role-specific card content, priority and layout order can be prepared locally but not published.",
       "docs": [
-        "SKILL.md"
+        "SKILL.md",
+        "references/home-layout-fit.md"
       ]
     },
     {

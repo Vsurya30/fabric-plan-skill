@@ -1,5 +1,6 @@
-"""Native Home authoring checks; these are not a browser rendering certificate.
+"""Native Home authoring checks and the public Everyone Home transfer.
 
+Fit checks are not a browser rendering certificate.
 Widths are pixel dimensions, not percentages or Intelligence grid units. The
 240px rejection floor and 320px preferred text width are authoring heuristics,
 not server schema limits. Unknown viewport => full-width stacked text.
@@ -7,6 +8,7 @@ not server schema limits. Unknown viewport => full-width stacked text.
 import copy, math
 
 TEXT_TYPES = {'text', 'header-image-text'}
+EVERYONE = '__everyone__'
 
 def positive_number(value):
     return not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value) and value > 0
@@ -91,3 +93,58 @@ def readable_home_layout(items, rows=None, content_width_px=None):
     result = home_layout(items, output)
     assert_home_fit(result, content_width_px)
     return result
+
+
+def place_home(properties, layout, home_spec):
+    """Write the authored layout into planProperties.json as the Everyone Home.
+
+    The layout stays an opaque document: rich text remains serialized and no geometry is
+    recomputed here. Returns False when the request targets another role or priority, which
+    has no public transfer, so the caller keeps the content local and reports the gap.
+    """
+    order = home_spec.get('order', 1)
+    if home_spec.get('roleId', EVERYONE) != EVERYONE or type(order) is not int or order != 1:
+        return False
+    if not isinstance(layout, dict) or not isinstance(layout.get('items'), list) \
+            or not isinstance(layout.get('rows'), list):
+        raise ValueError('Home layout must carry item and row lists')
+    transfer = properties.setdefault('almHomeLayout', {'roles': []})
+    if not isinstance(transfer, dict) or not isinstance(transfer.get('roles'), list):
+        raise ValueError('almHomeLayout must be an object carrying a roles list; reconcile the transfer')
+    roles = transfer['roles']
+    if len(roles) > 1 or any(not isinstance(role, dict) or role.get('roleId') != EVERYONE for role in roles):
+        raise ValueError('Expected at most the Everyone role in almHomeLayout.roles')
+    if roles and 'layoutData' in roles[0] and not isinstance(roles[0]['layoutData'], dict):
+        raise ValueError('Existing almHomeLayout layoutData is not a JSON object; reconcile the transfer')
+    if not roles:
+        roles.append({'roleId': EVERYONE})
+    roles[0].update(homeLayoutEnabled=True, layoutData=copy.deepcopy(layout))
+    return True
+
+
+def published_home(raw):
+    """Read the enabled Everyone layout from a decoded definition or a public export."""
+    transfer = raw.get('planProperties.json', {}).get('properties', {}).get('almHomeLayout')
+    if not isinstance(transfer, dict):
+        return None
+    roles = transfer.get('roles')
+    if not (isinstance(roles, list) and len(roles) == 1 and isinstance(roles[0], dict)
+            and roles[0].get('roleId') == EVERYONE and roles[0].get('homeLayoutEnabled') is True):
+        return None
+    layout = roles[0].get('layoutData')
+    return layout if isinstance(layout, dict) else None
+
+
+def home_content_matches(raw, layout):
+    """True when a definition read carries exactly the layout that was authored for Everyone."""
+    return isinstance(layout, dict) and published_home(raw) == layout
+
+
+def require_published_home(expected, raw, label):
+    """Require a definition read to carry the Home layout that was authored for Everyone."""
+    if not home_content_matches(raw, expected):
+        raise ValueError(f'Definition {label} does not carry the authored Everyone Home layout. '
+                         'Check target ALM Home support and the existing Everyone role before retrying.')
+    return {'status': 'passed-definition-home-content', 'roleId': EVERYONE, 'visibility': 'public-definition',
+            'source': 'definition-read', 'rendering': 'not-tested',
+            'calculation': 'not-tested', 'items': len(expected.get('items', [])), 'rows': len(expected.get('rows', []))}

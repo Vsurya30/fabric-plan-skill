@@ -98,9 +98,10 @@ underlying Planning owners and dashboard access. The result
 includes `home.json`, `homeSpec.json`, and `defaultsCheck.json` in addition to the
 existing definition, dashboard and identity files. The generated Plan properties
 include `homeLayout.show: true`, so the public create request sets Home
-visibility. Role-specific Home content, layout and priority are prepared locally
-only, because no public route publishes them. `provision` records that phase as
-unsupported and never reports it as delivered.
+visibility, and the authored Everyone layout is written to `almHomeLayout.roles` so its content
+publishes with the same definition. Role-specific Home content, layout and priority are prepared
+locally only, because no public route publishes them. `provision` records the role-specific phase
+as unsupported and never reports it as delivered.
 
 `home_defaults` preserves existing authored Home blocks, fills missing description
 and preview-card content, and requires show=true. New baseline content uses the
@@ -148,8 +149,10 @@ application baseline instead of describing the whole flow as complete.
 
 Construction guards always apply. When validation is requested:
 - Run the relevant offline regressions for defaults, source identity and formatting.
-- Export the saved definition and check `planProperties.properties.homeLayout.show`.
-  Role-specific Home content has no public readback; report it as not published.
+- Export the saved definition and check `planProperties.properties.homeLayout.show`
+  and the enabled Everyone layout in `almHomeLayout.roles`
+  (`audit-definition raw.json --home home.json`). Role-specific Home content has no public
+  readback; report it as not published.
 - Check rich descriptions, source-role colors, dashboard component coverage,
   page-local embed geometry, and exact PowerBI/Visual/InfoBridge field identities.
 - Check rendering/navigation in an authorized browser when available. Never work

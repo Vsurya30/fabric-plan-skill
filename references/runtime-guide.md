@@ -18,7 +18,7 @@ python scripts/plan.py check-import-contract --spec application.json --construct
 ```
 
 `validation.json` can report `passed-native-extension` for the reviewed native
-dashboard visual types, object-form Home layout, and target-input values that
+dashboard visual types, object-form `homeLayout` and `almHomeLayout`, and target-input values that
 the pinned historical public schemas do not describe. These rows are
 normalized only for schema checking; the authored native payload is unchanged.
 Treat `schema-conflict` or `schema-gap` as a deployment blocker. A passing

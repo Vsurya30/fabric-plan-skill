@@ -1,6 +1,6 @@
 # Native Home: readable content and layout sizing
 
-Use this when preparing Home content for a new or existing Plan. Native Home rows are separate from Intelligence dashboard rectangles, visual grid coordinates and HTML/CSS. Preserve existing rich-text, role and asset content. Role-specific Home content has no public publication route in this package: prepare and check it locally, publish only Home visibility in the definition, and report the content as not published.
+Use this when preparing Home content for a new or existing Plan. Native Home rows are separate from Intelligence dashboard rectangles, visual grid coordinates and HTML/CSS. Preserve existing rich-text, role and asset content. Everyone Home content travels in the definition the public create publishes, and a saved read confirms it; role-specific content has no public publication route in this package: prepare and check it locally, publish only Home visibility, and report the role content as not published.
 
 ## Authoring defaults
 
@@ -30,10 +30,30 @@ assert report['passed'] and not report['issues']
 
 The low-level `surfaces.home_layout` rejects explicit text widths below the 240px authoring floor. It also rejects nonfinite or invalid dimension values. `audit_home_fit` reports fixed-text-height and unknown-width risks, and can detect row overflow or a narrow flexible remainder when given an available content width. Passing these static checks is **not rendered acceptance**. An intentionally fixed-height existing design needs actual wrapping/fit evidence; do not silently rewrite it just to silence a warning.
 
+## Everyone Home in the public definition
+
+`build_application` writes the authored layout into `planProperties.json` as
+`properties.almHomeLayout.roles[]`, whose single entry carries `roleId: "__everyone__"`,
+`homeLayoutEnabled: true` and a `layoutData` document holding the items and rows. The document is
+opaque: rich text stays in its serialized Lexical form and no geometry is recomputed here. A
+foreign entry already in `almHomeLayout.roles` is refused rather than overwritten.
+
+`homeLayout.show` and `almHomeLayout` are separate: the first is the visibility switch, the second
+is the transferred content. A legacy visibility flag alone is not evidence that a layout survived.
+`runtime.home_fit.published_home` reads the enabled Everyone layout from a decoded definition or
+export and returns nothing when it is absent, disabled or belongs to another role.
+`runtime.home_fit.require_published_home` compares a saved read with the layout you authored, and
+`audit-definition --home home.json` reports that comparison as `everyoneHome`. The transfer covers
+Everyone at priority 1; it neither adds a custom role nor changes role priority. Placement in the
+create request is not evidence the service accepted it: target ALM Home support and the existing
+Everyone role decide, so the read is the confirmation and a read carrying no enabled Everyone layout
+means the content is unpublished rather than a licence to rewrite it into another role.
+
 ## Existing Home content
 
 Role-specific Home content and its metadata have no public read or write route in
-this package. A Plan export with empty `homeLayout.roles` does not establish that
+this package; only the Everyone layout above is transferred. A Plan export with empty
+`homeLayout.roles` does not establish that
 the Home page is empty; never guess a service host.
 
 1. Work from Home content the user supplies. Keep a lossless snapshot. Inspect row widths, height, `defaultHeightRatio` and `isHeightManual` alongside decoded text length. Preserve item/instance identities, rich text, image references, role priorities, sheet-card exclusions and unrelated configuration.

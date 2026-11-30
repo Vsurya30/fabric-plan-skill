@@ -29,9 +29,9 @@ unit, horizon, calculation or control requirements must change those decisions.
    source, unit, time-boundary or security semantics are not arbitrary defaults.
 5. Execute the graph in dependency order. Resolve source measures before links,
    links before dependent formulas, then charts and formatting. Finish the
-   dashboard and Home visibility phases in the public definition; role-specific
-   Home content is prepared locally and reported as not published. A base
-   definition alone is not the completed workflow.
+   dashboard, Home visibility and Everyone Home content phases in the public
+   definition; role-specific Home content is prepared locally and reported as not
+   published. A base definition alone is not the completed workflow.
 
 Do this reasoning even when `discover` returns no match or the highest-ranked
 result looks plausible. `discover` is a literal lookup aid. The authoring agent
