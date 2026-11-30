@@ -1,6 +1,6 @@
 ---
 name: fabric-plan-skill
-description: Builds, validates and updates Microsoft Fabric Plan applications from business requirements and a semantic model, including Planning sheets, forecasts, connected planning, PowerTables and IBCS dashboards. Use to author or repair a Plan definition. To create an empty Plan, rename, delete or only inspect a Plan, or narrate its visuals, use plan-cli; for standalone Power BI reports, use powerbi-report-cli.
+description: Builds, validates and updates Microsoft Fabric Planning (Plan) applications from business requirements and a semantic model: Planning sheets, forecasts, connected planning, PowerTables and IBCS dashboards. For an empty Plan, rename, delete, inspect-only or narrating visuals, use plan-cli; for standalone Power BI reports, powerbi-report-cli. Triggers: Fabric Planning app, planning sheet, budget or forecast plan.
 ---
 
 > **Telemetry — MANDATORY.** Every `api.fabric.microsoft.com` call must carry
@@ -46,7 +46,7 @@ A live command reads its token from the environment variable named by the destin
 ## Execution
 
 1. Resolve the target model and workspace from current metadata: field names, types, hierarchy levels and aggregation. Name a missing source, identity or field instead of inventing one.
-2. Narrow the topic with `python scripts/plan.py discover "business request"` or choose a guide below, then read only that guide. `python scripts/plan.py --help` lists commands; a subcommand's `--help` lists its arguments.
+2. Narrow the topic with `python scripts/plan.py discover "business request"` (top 3 matches; `--limit N` or `--all` for more) or choose a guide below, then read only that guide. `python scripts/plan.py --help` lists commands; a subcommand's `--help` lists its arguments.
 3. Construct and validate a local candidate, then clear the runtime guide's pre-write checks before any workspace write.
 4. Use only the documented **public Fabric APIs**. Create and update need explicit write authorization for the named destination and recheck the reviewed baseline, stopping on drift. Creating an empty Plan, renaming a Plan and deleting a Plan belong to plan-cli.
 5. Export the result and compare it with the intended changes using saved identities, keeping native numeric identities as decimal strings.
@@ -83,4 +83,4 @@ Choose a reference directly; the list is a menu, not a reading sequence.
 | Review forecasts | [Actuals versus forecast](references/actual-forecast-review.md), [forecast time intelligence](references/forecast-time-intelligence.md) |
 | Format a grid or chart | [Column presentation](references/planning-column-presentation.md), [measure display](references/measure-display-defaults.md), [conditional formatting](references/conditional-formatting.md), [integrated variance](references/integrated-variance.md), [chart filters](references/chart-visual-filters.md) |
 
-Machine-readable resources (not required reading): [discovery catalog](assets/catalog/module-routing.json), [capability gaps](assets/catalog/api-contract-gaps.json), [header metrics](assets/fixtures/arial-header-metrics.json), [preservation manifest](assets/preservation-manifest.json).
+Machine-readable resources (not required reading): [capability gaps](assets/catalog/api-contract-gaps.json), [preservation manifest](assets/preservation-manifest.json). `discover` reads the routing catalog for you, and header sizing reads its metrics itself; do not open either file.

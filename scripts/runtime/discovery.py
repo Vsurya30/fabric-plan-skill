@@ -46,7 +46,16 @@ def pnl_route(query):
     return None
 
 
-def discover(query='', module=None):
+def _unique(items, key=lambda item: item):
+    """Keep the first of each repeated entry, in catalog order."""
+    seen = set()
+    return [item for item in items if not (key(item) in seen or seen.add(key(item)))]
+
+
+def discover(query='', module=None, limit=3):
+    """Rank modules for a request; a ranked query returns the top ``limit`` (None returns all)."""
+    if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
+        raise ValueError('limit must be a positive whole number')
     data = catalog()
     matches = data['modules']
     formula = None
@@ -93,15 +102,20 @@ def discover(query='', module=None):
             if score or m['id'] == preferred:
                 scored.append((score, m))
         matches = [m for score, m in sorted(scored, key=lambda v: (v[1]['id'] != preferred, -v[0], v[1]['id']))]
+    matched = len(matches)
+    if query.strip() and not module and limit is not None:
+        matches = matches[:limit]
     expanded = []
     for m in matches:
         item = dict(m)
+        item['guides'] = _unique(m['guides'], key=lambda g: g['command'])
         if formula and m['id'] == 'FORMULAS':
             item['formulaPattern'] = formula
-        item['operations'] = [dict(id=key, **data['actions'][key]) for key in m['operations']]
+        item['operations'] = [dict(id=key, **dict(data['actions'][key], symbols=_unique(data['actions'][key]['symbols'])))
+                              for key in _unique(m['operations'])]
         expanded.append(item)
     return dict(release=data['release'], query=query, coverageMeaning=data['coverageMeaning'],
-                count=len(expanded), modules=expanded,
+                count=len(expanded), matched=matched, modules=expanded,
                 note='Local discovery only; no operation has been run.')
 
 
@@ -109,6 +123,9 @@ def render(result, compact=False):
     if not result['modules']:
         return 'No literal match. Use python scripts/plan.py discover --list, then select the relevant business guide.'
     lines = [result['note']]
+    if result.get('matched', result['count']) > result['count']:
+        lines.append(f"Showing the top {result['count']} of {result['matched']} matches; "
+                     'use --limit N or --all for more.')
     for m in result['modules']:
         lines.append(f"\n{m['id']} | {m['name']} | {m['coverage']}")
         if 'formulaPattern' in m:
