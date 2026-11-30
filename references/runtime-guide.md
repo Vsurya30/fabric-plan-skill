@@ -51,6 +51,15 @@ placement says where a grid appears, while its source owner and measure say
 what formulas and bindings consume it, so check both and never infer either
 from sheet order. Neither check shows that stored values survived.
 
+`runtime.authoring_flow.verify_authored` automates that comparison over a decoded
+export: every authored field must be present and equal while entries the service
+added are allowed, sheets resolve by record and visuals by identity rather than
+position, and a reactive sheet field a later dashboard phase fills in stays with
+that phase. `runtime.authoring_flow.contains` applies the same rule to one part.
+Lists stay positional, so an appended entry is reported for the auditor that owns
+that list. Passing means authored fields survived the write, not that formulas
+evaluate, stored values persist or geometry is correct.
+
 **Public Fabric operations.** `api export` calls `getDefinition` for the
 selected workspace and Plan. `api create` takes a new name and complete
 definition; `api update` targets an existing Plan with `updateDefinition`.

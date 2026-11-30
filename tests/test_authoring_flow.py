@@ -1,9 +1,9 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'scripts'))  # runtime/ importable under unittest and pytest
-import copy,os,runpy,tempfile,unittest
+import copy,decimal,os,runpy,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from runtime.codec import load,pack,save
-from runtime.authoring_flow import require_import_contract
+from runtime.codec import load,pack,save,unpack
+from runtime.authoring_flow import contains, require_import_contract, verify_authored
 from runtime.planning_presentation import build_application
 from runtime.transport import Client,HttpError
 from runtime.input_factories import input_create
@@ -103,5 +103,105 @@ class AuthoringFlowTests(unittest.TestCase):
                 with self.assertRaises(HttpError) as error:client.request('POST','/workspaces/w/plans',{},label='same-request')
                 self.assertEqual(error.exception.status,400)
             self.assertEqual(calls,['POST'])
+
+class SavedExportReadbackTests(unittest.TestCase):
+    def setUp(self):
+        self.authored=build_application(self.model(),load(ROOT/'assets/examples/conditional-formatting/application.json'))['raw']
+        first=self.authored['definition.json']['sheets'][0]
+        self.sheet=first['recordGuid']
+        self.visual=first['workloadItemEntityVisuals'][0]['visualId']
+        self.sheet_part='sheets/%s/sheet.json'%self.sheet
+        self.data_part='sheets/%s/visuals/%s/dataInput.json'%(self.sheet,self.visual)
+
+    @staticmethod
+    def model():
+        return load(ROOT/'assets/fixtures/model.json')
+
+    def saved(self):
+        return copy.deepcopy(self.authored)
+
+    def test_own_codec_round_trip_reads_back_as_authored(self):
+        self.assertEqual(verify_authored(unpack(pack(self.authored)),self.authored)['status'],
+            'passed-authored-fields')
+
+    def test_values_the_service_added_are_not_a_failure(self):
+        saved=self.saved()
+        saved['definition.json']['sheets'][0]['serviceOnlyExtension']={'nested':True}
+        saved[self.sheet_part]['properties']['runtimePaneHints']=['added']
+        saved[self.data_part]['columns'][0]['editorDefaults']={'mode':'read'}
+        self.assertEqual(verify_authored(saved,self.authored)['status'],'passed-authored-fields')
+
+    def test_dropped_sheet_part_record_or_field_is_reported(self):
+        def drop(remove):
+            def mutate(saved):
+                remove(saved);return saved
+            return mutate
+        for label,remove in (
+            ('missing authored part',lambda s:s.pop(self.sheet_part)),
+            ('missing authored sheet',lambda s:s['definition.json']['sheets'].pop(0)),
+            ('missing input record',lambda s:s[self.data_part]['columns'].pop(0)),
+            ('READBACK missing',lambda s:s[self.sheet_part]['properties'].pop('canvasStyle')),
+        ):
+            with self.subTest(finding=label),self.assertRaisesRegex(ValueError,label):
+                verify_authored(drop(remove)(self.saved()),self.authored)
+
+    def test_visual_inventory_matches_by_identity_not_position(self):
+        reordered=self.saved()
+        for sheet in reordered['definition.json']['sheets']:
+            sheet['workloadItemEntityVisuals'].reverse()
+        self.assertEqual(verify_authored(reordered,self.authored)['status'],'passed-authored-fields')
+        extra=self.saved()
+        declared=extra['definition.json']['sheets'][0]['workloadItemEntityVisuals']
+        declared.append(dict(declared[0],visualId='00000000-0000-4000-8000-000000000001'))
+        with self.assertRaisesRegex(ValueError,'visual identity inventory'):
+            verify_authored(extra,self.authored)
+        restyled=self.saved()
+        for sheet in restyled['definition.json']['sheets']:
+            for member in sheet['workloadItemEntityVisuals']:member['visualType']='Other'
+        with self.assertRaisesRegex(ValueError,'READBACK value'):verify_authored(restyled,self.authored)
+
+    def test_reactive_properties_stay_with_the_dashboard_phase(self):
+        saved=self.saved()
+        saved[self.sheet_part]['properties']['reactiveVisualProperties']=[{'visualId':'runtime-resolved'}]
+        self.assertEqual(verify_authored(saved,self.authored)['status'],'passed-authored-fields')
+        saved[self.sheet_part]['properties']['canvasStyle']['dimension']['type']='preset'
+        with self.assertRaisesRegex(ValueError,'READBACK value'):verify_authored(saved,self.authored)
+
+    def test_duplicate_exported_identity_is_rejected(self):
+        sheets=self.saved();sheets['definition.json']['sheets'].append(dict(sheets['definition.json']['sheets'][0]))
+        with self.assertRaisesRegex(ValueError,'duplicate exported sheet identity'):
+            verify_authored(sheets,self.authored)
+        records=self.saved();columns=records[self.data_part]['columns'];columns.append(dict(columns[0]))
+        with self.assertRaisesRegex(ValueError,'duplicate exported input identity'):
+            verify_authored(records,self.authored)
+
+    def test_contains_keeps_type_and_position_boundaries(self):
+        for actual,expected,label in (
+            ({'a':1,'b':2},{'a':1,'c':3},'READBACK missing'),
+            (7,{'a':1},'READBACK shape'),
+            ([1,2],[1,2,3],'READBACK list'),
+            ([{'a':1},{'a':2}],[{'a':1}],'READBACK list'),
+            (True,1,'READBACK Boolean'),
+            (1,True,'READBACK Boolean'),
+            ('7',7,'READBACK value'),
+            (5,7,'READBACK number'),
+            (decimal.Decimal('0.1'),0.2,'READBACK number'),
+        ):
+            with self.subTest(finding=label),self.assertRaisesRegex(ValueError,label):
+                contains(actual,expected)
+        contains({'a':decimal.Decimal('2.5'),'x':{'added':1}},{'a':2.5})
+        contains({'a':decimal.Decimal('0.1')},{'a':0.1})
+        contains({'a':0.1},{'a':decimal.Decimal('0.1')})
+        contains([{'a':1,'z':0}],[{'a':1}])
+        contains({'flag':False},{'flag':False})
+
+    def test_readback_evidence_is_static_coverage(self):
+        result=verify_authored(self.saved(),self.authored)
+        self.assertEqual(result['runtime'],'not-run')
+        self.assertEqual(result['sheets'],len(self.authored['definition.json']['sheets']))
+        self.assertEqual(result['parts'],len(self.authored)-1)
+        self.assertEqual(result['visuals'],sum(len(s.get('workloadItemEntityVisuals',[]))
+            for s in self.authored['definition.json']['sheets']))
+
 
 if __name__=='__main__':unittest.main()

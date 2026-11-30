@@ -142,6 +142,16 @@
         "references/measure-weighted-distribution.md",
         "references/input-editability.md"
       ]
+    },
+    {
+      "id": "saved-export-readback-command",
+      "status": "library-only",
+      "request": "Compare a saved export with everything authored for it as one named command.",
+      "reason": "The check ships as a callable; no registered subcommand takes both an authored candidate and a fresh export, and the field-by-field auditors deliberately stay per-surface.",
+      "publicPart": "runtime.authoring_flow.verify_authored and runtime.authoring_flow.contains over a decoded export; python scripts/plan.py decode reads an envelope into its parts, and check-import-contract compares the requested spec with a candidate.",
+      "docs": [
+        "references/runtime-guide.md"
+      ]
     }
   ],
   "documentationNotBundled": [
