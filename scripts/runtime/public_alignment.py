@@ -1,4 +1,4 @@
-"""Author dashboard geometry in the public Plan definition."""
+"""Author dashboard geometry in the public Plan definition and re-check a saved export against it."""
 import decimal
 
 
@@ -54,16 +54,19 @@ def check_placements(raw, dashboard):
 
 
 def _number(value):
-    # An exact-number export and an authored float describe the same rectangle.
+    # One canonical form for both sides: an authored float, an exact-number export and a saved
+    # baseline all become the same Decimal, and int == Decimal still compares numerically.
+    if isinstance(value, bool) or not isinstance(value, (int, float, decimal.Decimal)):
+        raise ValueError('non-numeric rectangle')
     value = decimal.Decimal(str(value))
-    return int(value) if value == value.to_integral_value() else float(value)
+    if not value.is_finite():
+        raise ValueError('non-finite rectangle')
+    return value.to_integral_value() if value == value.to_integral_value() else value
 
 
 def _box(properties):
     position, dimension = properties['position'], properties['dimension']
     edges = [position['x'], position['y'], dimension['width'], dimension['height']]
-    if any(isinstance(edge, bool) or not isinstance(edge, (int, float, decimal.Decimal)) for edge in edges):
-        raise ValueError('non-numeric rectangle')
     return dict(zip(('x', 'y', 'width', 'height'), (_number(edge) for edge in edges)))
 
 
@@ -73,9 +76,14 @@ def _page_geometry(raw, sheet_id):
     members = page.get('workloadItemEntityVisuals', [])
     if len({member['visualId'] for member in members}) != len(members):
         raise ValueError('duplicate visual identity on ' + sheet_id)
-    owners = {member['visualId']: sheet['recordGuid']
-              for sheet in raw['definition.json']['sheets'] for member in sheet.get('workloadItemEntityVisuals', [])
-              if not member.get('isEmbedded')}
+    owners = {}
+    for sheet in raw['definition.json']['sheets']:
+        for member in sheet.get('workloadItemEntityVisuals', []):
+            if member.get('isEmbedded'):
+                continue
+            if member['visualId'] in owners:
+                raise ValueError('ambiguous direct owner for portable visual ' + str(member['visualId']))
+            owners[member['visualId']] = sheet['recordGuid']
     links, other_embeds, tiles = {}, [], {}
     for member in members:
         visual = member['visualId']
@@ -116,14 +124,14 @@ def capture_geometry(raw):
                                          for sheet in declared if sheet['sheetType'] == 'REPORTING'}}
 
 
-def _diff(sheet_id, label, reviewed, saved, findings):
+def _diff(where, label, reviewed, saved, findings):
     for key in sorted(set(reviewed) | set(saved)):
         if key not in saved:
-            findings.append(f'{sheet_id}: {label} {key} is missing from the saved page')
+            findings.append(f'{where}: {label} {key} is missing from the saved page')
         elif key not in reviewed:
-            findings.append(f'{sheet_id}: {label} {key} was added after the review')
+            findings.append(f'{where}: {label} {key} was added after the review')
         elif reviewed[key] != saved[key]:
-            findings.append(f'{sheet_id}: {label} {key} differs (reviewed {reviewed[key]}, saved {saved[key]})')
+            findings.append(f'{where}: {label} {key} differs (reviewed {reviewed[key]}, saved {saved[key]})')
 
 
 def audit_geometry(saved, intent):
@@ -131,9 +139,9 @@ def audit_geometry(saved, intent):
 
     The baseline comes from a separate read, an approved build or a reviewed healthy export:
     deriving it from the same export makes later drift self-approving. Members and placement entries
-    match on identity, so re-enumeration is not a finding, and rectangles compare as numbers so an
-    exact-number export matches an authored float. Rendered pixels and calculated values are not
-    observed here.
+    match on identity, so re-enumeration is not a finding, and every coordinate is read as a Decimal
+    so an exact-number export still matches the authored float it was saved from. Rendered pixels,
+    calculated values and the definition parts outside these pages are not observed here.
     """
     if intent is None:
         raise ValueError('GEOMETRY: reviewed dashboard geometry intent is required; capture it from an '
@@ -144,6 +152,9 @@ def audit_geometry(saved, intent):
         if not isinstance(record, dict) or any(not isinstance(record.get(field), dict)
                                                for field in ('links', 'placements', 'tiles', 'canvas')):
             raise ValueError('GEOMETRY: incomplete reviewed intent record for ' + str(sheet_id))
+    if intent.get('version') != 1:
+        raise ValueError('GEOMETRY: reviewed intent is version ' + str(intent.get('version')) +
+                         '; this reader understands version 1')
     reviewed = intent['dashboards']
     declared = saved['definition.json']['sheets']
     pages = {sheet['recordGuid']: sheet for sheet in declared}
@@ -154,7 +165,8 @@ def audit_geometry(saved, intent):
         if pages[sheet_id]['sheetType'] != 'REPORTING':
             continue
         if sheet_id not in reviewed:
-            findings.append(f'{sheet_id}: dashboard is absent from the reviewed intent')
+            findings.append(f"{sheet_id} ({pages[sheet_id].get('displayName')}):"
+                            ' dashboard is absent from the reviewed intent')
     tiles = placements = 0
     for sheet_id in sorted(reviewed):
         if sheet_id not in pages:
@@ -163,28 +175,32 @@ def audit_geometry(saved, intent):
         if pages[sheet_id]['sheetType'] != 'REPORTING':
             findings.append(f'{sheet_id}: reviewed dashboard is not a dashboard page')
             continue
+        want = reviewed[sheet_id]
+        where = f"{sheet_id} ({want.get('name')})"
         try:
             current = _page_geometry(saved, sheet_id)
         except (KeyError, TypeError, ValueError) as error:
-            findings.append(f'{sheet_id}: saved dashboard cannot be read: {error}')
+            findings.append(f'{where}: saved dashboard cannot be read: {error}')
             continue
-        want = reviewed[sheet_id]
         if current['canvas'] != want['canvas']:
-            findings.append(f"{sheet_id}: canvas differs (reviewed {want['canvas']}, saved {current['canvas']})")
+            findings.append(f"{where}: canvas differs (reviewed {want['canvas']}, saved {current['canvas']})")
         if current['otherEmbeds'] != want.get('otherEmbeds', []):
-            findings.append(f"{sheet_id}: embedded visual inventory differs "
+            findings.append(f"{where}: embedded visual inventory differs "
                             f"(reviewed {want.get('otherEmbeds', [])}, saved {current['otherEmbeds']})")
         for field, label in (('links', 'embedded matrix'), ('placements', 'placement'), ('tiles', 'tile')):
-            _diff(sheet_id, label, want[field], current[field], findings)
-        if len(current['placements']) < len(current['links']):
-            findings.append(f"{sheet_id}: {len(current['placements'])} placement entries for "
-                            f"{len(current['links'])} embedded matrices")
+            _diff(where, label, want[field], current[field], findings)
+        placed, matrices = len(current['placements']), len(current['links'])
+        if placed < matrices:
+            findings.append(f'{where}: {placed} placement entries found for {matrices} reviewed '
+                            'embedded matrices')
         bounds = current['canvas']
-        for field in ('placements', 'tiles'):
+        for field, label in (('placements', 'placement'), ('tiles', 'tile')):
             for key, box in current[field].items():
-                if (box['x'] + box['width'] > bounds['width'] or box['y'] + box['height'] > bounds['height']
-                        or box['x'] < 0 or box['y'] < 0):
-                    findings.append(f'{sheet_id}: {field[:-1]} {key} exceeds the canvas')
+                if box['width'] <= 0 or box['height'] <= 0:
+                    findings.append(f'{where}: {label} {key} has a non-positive size')
+                elif (box['x'] < 0 or box['y'] < 0 or box['x'] + box['width'] > bounds['width']
+                        or box['y'] + box['height'] > bounds['height']):
+                    findings.append(f'{where}: {label} {key} exceeds the canvas')
         tiles += len(current['tiles'])
         placements += len(current['placements'])
     return {'status': 'failed' if findings else 'passed', 'geometrySource': 'saved-export',

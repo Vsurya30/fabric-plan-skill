@@ -130,7 +130,28 @@ class SavedGeometryIntentTests(unittest.TestCase):
                 drifted = [finding for finding in result['findings'] if 'differs' in finding]
                 self.assertEqual(len(drifted), 1)
                 self.assertIn(self.page, drifted[0])
+                self.assertIn(self.intent['dashboards'][self.page]['name'], drifted[0])
                 self.assertIn(self.tile, drifted[0])
+
+    def test_a_collapsed_tile_or_placement_is_reported(self):
+        for path, key in ((f'sheets/{self.page}/visuals/{self.tile}/properties.json', 'tile'),
+                          (f'sheets/{self.page}/sheet.json', 'placement')):
+            saved = self.saved()
+            box = saved[path]['properties']
+            if key == 'placement':
+                box = next(e for e in self.placements(saved) if e['visualId'] == self.entry)['properties']
+            for size in (0, -100):
+                for field in ('width', 'height'):
+                    saved_copy = self.saved()
+                    target = saved_copy[path]['properties']
+                    if key == 'placement':
+                        target = next(e for e in self.placements(saved_copy)
+                                      if e['visualId'] == self.entry)['properties']
+                    target['dimension'][field] = size
+                    with self.subTest(part=key, field=field, size=size):
+                        self.assertIn(f'{key} {self.tile if key == "tile" else self.entry} has a'
+                                      ' non-positive size',
+                                      ' '.join(audit_geometry(saved_copy, self.intent)['findings']))
 
     def test_a_tile_added_or_removed_after_the_review_is_reported(self):
         extra = '00000000-0000-4000-8000-0000000000a1'
@@ -196,6 +217,41 @@ class SavedGeometryIntentTests(unittest.TestCase):
         for field in ('x', 'y'):
             box['position'][field] = decimal.Decimal(str(reviewed[field]))
         self.assertEqual(audit_geometry(saved, self.intent)['status'], 'passed')
+
+    def test_a_fractional_coordinate_survives_the_recorded_baseline(self):
+        raw = self.saved()
+        raw[f"sheets/{self.page}/visuals/{self.tile}/properties.json"]['properties']['position']['x'] = 48.1
+        with tempfile.TemporaryDirectory() as run:
+            save(Path(run)/'intent.json', capture_geometry(raw))
+            save(Path(run)/'export.json', raw)
+            intent, exported = load(Path(run)/'intent.json'), load(Path(run)/'export.json')
+        self.assertEqual(intent['dashboards'][self.page]['tiles'][self.tile]['x'], decimal.Decimal('48.1'))
+        self.assertEqual(audit_geometry(exported, intent)['status'], 'passed')
+
+    def test_an_intent_from_another_reader_version_is_refused(self):
+        for version in (None, 2):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'GEOMETRY: reviewed intent'):
+                audit_geometry(self.saved(), dict(self.intent, version=version))
+
+    def test_a_non_finite_coordinate_is_a_finding_not_a_traceback(self):
+        for value in (float('inf'), float('nan')):
+            saved = self.saved()
+            saved[f"sheets/{self.page}/visuals/{self.tile}/properties.json"]['properties']['position']['x'] = value
+            with self.subTest(value=value):
+                result = audit_geometry(saved, self.intent)
+                self.assertEqual(result['status'], 'failed')
+                self.assertIn('cannot be read', ' '.join(result['findings']))
+
+    def test_an_ambiguous_direct_owner_is_never_resolved_by_the_last_sheet(self):
+        rival = '00000000-0000-4000-8000-0000000000c3'
+        saved = self.saved()
+        saved['definition.json']['sheets'].append({'recordGuid': rival, 'displayName': 'Second declared owner',
+            'sheetType': 'PLANNING', 'isHidden': True,
+            'workloadItemEntityVisuals': [{'visualId': self.owner, 'visualType': 'PLANNING'}]})
+        with self.subTest('audit'):
+            self.assertIn('ambiguous direct owner', ' '.join(audit_geometry(saved, self.intent)['findings']))
+        with self.subTest('capture'), self.assertRaisesRegex(ValueError, 'ambiguous direct owner'):
+            capture_geometry(saved)
 
     def test_audit_refuses_to_review_an_export_against_itself(self):
         with self.assertRaisesRegex(ValueError, 'reviewed dashboard geometry intent is required'):

@@ -91,15 +91,15 @@ def provision(config,model,spec,run):
     from .authoring_flow import require_authored_flow
     require_authored_flow(authored,spec)
     client=Client(config['apiBase'],config['tokenEnvironment'],config.get('allowedHosts'),run/'public-api')
-    # acceptance.json only summarizes the create-time rectangles, so record what this run reviewed:
-    # without it, a later export has no baseline that was not derived from itself.
-    from .public_alignment import capture_geometry
-    save(run/'dashboard-intent.json',capture_geometry(authored['raw']))
     receipt=run/'created-plan.json'
     # Run folders from the removed blank-create flow carry no created-plan.json receipt;
     # resuming one here would create a second Plan, so refuse instead.
     if (run/'public-api/create-blank.intent.json').exists() or (run/'initial-update.json').exists():
         raise ValueError('This run began with a blank-create deployment. Resume it with its original package.')
+    # acceptance.json only summarizes the create-time rectangles, so record what this run reviewed:
+    # without it, a later export has no baseline that was not derived from itself.
+    from .public_alignment import capture_geometry
+    save(run/'dashboard-intent.json',capture_geometry(authored['raw']))
     if receipt.exists():
         created=load(receipt)
     else:
