@@ -56,7 +56,7 @@ def build_parser():
     lk.add_argument('--input',required=True);lk.add_argument('--out',required=True)
     b=sp.add_parser('build',help='Construct a candidate draft from a model and spec; local files only, no workspace writes'); b.add_argument('--model',required=True); b.add_argument('--spec',required=True); b.add_argument('--out',required=True); b.add_argument('--registry')
     ic=sp.add_parser('check-import-contract',help='Verify original requested inputs, formulas and CF against a construction/candidate before import')
-    ic.add_argument('--spec',required=True);ic.add_argument('--construction',required=True);ic.add_argument('--candidate');ic.add_argument('--out',required=True)
+    ic.add_argument('--spec',required=True);ic.add_argument('--construction',required=True);ic.add_argument('--candidate');ic.add_argument('--out',required=True);ic.add_argument('--readback',action='store_true')
     v=sp.add_parser('validate',help='Check invariants and public schema acceptance of a raw definition; writes local evidence'); v.add_argument('raw'); v.add_argument('--out',required=True)
     d=sp.add_parser('decode',help='Unpack a definition envelope into its parts and recorded hashes; local files'); d.add_argument('envelope'); d.add_argument('--out',required=True)
     e=sp.add_parser('encode',help='Pack a raw definition into an envelope after the stored-value check'); e.add_argument('raw'); e.add_argument('--out',required=True)
@@ -235,8 +235,15 @@ def main():
         save(out/'validation.json',{'invariants':validate_plan(result['raw']),'publicSchemas':public_schemas})
         print('Constructed draft in '+str(out.resolve())+'; target initialization and runtime acceptance remain required.')
     elif args.cmd=='check-import-contract':
-        from runtime.authoring_flow import require_import_contract
-        save(args.out,require_import_contract(load(args.spec),load(args.construction),unpack(load(args.candidate)) if args.candidate else None))
+        from runtime.authoring_flow import require_import_contract,verify_authored
+        construction=load(args.construction)
+        raw=unpack(load(args.candidate)) if args.candidate else None
+        report=require_import_contract(load(args.spec),construction,raw)
+        if args.readback:
+            if raw is None:raise ValueError('READBACK: --readback needs the saved export passed to --candidate')
+            report['savedExport']=verify_authored(raw,construction['raw'])
+            print('Authored fields read back from the passed export.')
+        save(args.out,report)
         print('Requested base contents retained; static check only.')
     elif args.cmd=='validate': save(args.out,{'invariants':validate_plan(load(args.raw)),'publicSchemas':schema_report(load(args.raw))}); print('Validation evidence written')
     elif args.cmd=='decode':

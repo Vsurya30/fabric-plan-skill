@@ -32,11 +32,11 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # runtime.formula_intent. construct writes attribute columns, discover reports a matched formula
 # pattern, and construct-native builds the four mapping kinds; planning_blend returns the blend
 # part and its assignment for the composition the blend guide describes.
-# +69 lines for saved-export readback in runtime.authoring_flow: contains and verify_authored give
+# +76 lines for saved-export readback in runtime.authoring_flow: contains and verify_authored give
 # the generic authored-meaning check the per-surface auditors deliberately leave out, with decimal
 # comparison so an exact-number export matches an authored float. No module and no subcommand was
-# added, so the readback ships as a callable the build and update guide names.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10067, "subcommands": 49}
+# added; check-import-contract --readback reaches the callable and the routing catalog advertises it.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10074, "subcommands": 49}
 
 
 def cli_subcommands():

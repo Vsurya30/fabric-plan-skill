@@ -52,13 +52,16 @@ what formulas and bindings consume it, so check both and never infer either
 from sheet order. Neither check shows that stored values survived.
 
 `runtime.authoring_flow.verify_authored` automates that comparison over a decoded
-export: every authored field must be present and equal while entries the service
-added are allowed, sheets resolve by record and visuals by identity rather than
-position, and a reactive sheet field a later dashboard phase fills in stays with
-that phase. `runtime.authoring_flow.contains` applies the same rule to one part.
-Lists stay positional, so an appended entry is reported for the auditor that owns
-that list. Passing means authored fields survived the write, not that formulas
-evaluate, stored values persist or geometry is correct.
+export, and `check-import-contract --readback` runs it on the export passed to
+`--candidate`. Every authored field must be present and equal while entries the
+service added are allowed, sheets resolve by record and visuals by identity rather
+than position, and numbers compare as decimals so a re-encoded value still matches.
+`runtime.authoring_flow.contains` applies the same rule to one part. Lists stay
+positional, so an appended entry is reported for the auditor that owns that list. An
+empty reactive sheet list is a builder placeholder for the dashboard phase, while an
+authored embed placement there is content that must survive the write. Passing means
+authored fields survived, not that formulas evaluate, stored values persist or
+geometry is correct.
 
 **Public Fabric operations.** `api export` calls `getDefinition` for the
 selected workspace and Plan. `api create` takes a new name and complete

@@ -435,11 +435,12 @@
     },
     "check-import-contract": {
       "phase": "local",
-      "description": "Compare requested inputs, formulas and rules with the candidate.",
+      "description": "Compare requested inputs, formulas and rules with the candidate; --readback also checks every authored field survived a saved export.",
       "inputs": "Original spec and construction result.",
-      "command": "python scripts/plan.py check-import-contract --spec application.json --construction draft/construction.json --candidate candidate.json --out import-contract.json",
+      "command": "python scripts/plan.py check-import-contract --spec application.json --construction draft/construction.json --candidate candidate.json --readback --out import-contract.json",
       "symbols": [
-        "runtime.authoring_flow.require_import_contract"
+        "runtime.authoring_flow.require_import_contract",
+        "runtime.authoring_flow.verify_authored"
       ]
     },
     "anchor-construct": {

@@ -92,8 +92,9 @@ def require_authored_flow(authored,requested_spec=None,raw=None):
     return require_import_contract(request,authored,raw)
 
 
-# The builder writes these as placeholders; a saved report owns the resolved content and the
-# dashboard phase verifies it. Display stacking is verified by the layout auditor instead.
+# The builder writes this sheet field as an empty list for a later dashboard phase to resolve; a
+# populated one is authored embed content and must survive the write. Display stacking order is
+# verified by the layout auditor instead.
 DEFERRED_SHEET_FIELDS=('reactiveVisualProperties',)
 
 
@@ -105,57 +106,63 @@ def contains(actual,expected,path='authored'):
     compare as decimal values so an exact-number export matches an authored float.
     """
     if isinstance(expected,dict):
-        if not isinstance(actual,dict):raise ValueError('READBACK shape '+path)
+        if not isinstance(actual,dict):raise ValueError('READBACK: shape '+path)
         for k,v in expected.items():
-            if k not in actual:raise ValueError('READBACK missing '+path+'/'+k)
+            if k not in actual:raise ValueError('READBACK: missing field '+path+'/'+k)
             contains(actual[k],v,path+'/'+k)
     elif isinstance(expected,list):
-        if not isinstance(actual,list) or len(actual)!=len(expected):raise ValueError('READBACK list '+path)
+        if not isinstance(actual,list) or len(actual)!=len(expected):raise ValueError('READBACK: list '+path)
         for i,v in enumerate(expected):contains(actual[i],v,path+'/'+str(i))
     elif isinstance(expected,bool) or isinstance(actual,bool):
-        if type(actual) is not type(expected) or actual!=expected:raise ValueError('READBACK Boolean '+path)
+        if type(actual) is not type(expected) or actual!=expected:raise ValueError('READBACK: Boolean '+path)
     elif isinstance(expected,(int,float,decimal.Decimal)) and isinstance(actual,(int,float,decimal.Decimal)):
-        if decimal.Decimal(str(actual))!=decimal.Decimal(str(expected)):raise ValueError('READBACK number '+path)
-    elif actual!=expected:raise ValueError('READBACK value '+path)
+        if decimal.Decimal(str(actual))!=decimal.Decimal(str(expected)):raise ValueError('READBACK: number '+path)
+    elif actual!=expected:raise ValueError('READBACK: value '+path)
 
 
 def verify_authored(actual,expected):
     """Read a saved export back against what was authored, resolving identity by record.
 
-    Sheet and visual enumeration order are not evidence, so sheets match on recordGuid and
-    visuals on visualId. Authored fields surviving the write says nothing about formula
-    evaluation, stored cell values or dashboard geometry.
+    Sheet and visual enumeration order are not evidence, so sheets match on recordGuid and visuals
+    on visualId. Authored fields surviving the write says nothing about formula evaluation, stored
+    cell values or dashboard geometry.
     """
     root=actual['definition.json'];want=expected['definition.json']
-    contains(root.get('semanticModelReference'),want.get('semanticModelReference'),'semanticModelReference')
+    if 'semanticModelReference' in want:
+        contains(root.get('semanticModelReference'),want['semanticModelReference'],'semanticModelReference')
     sheets={s['recordGuid']:s for s in root['sheets']}
-    if len(sheets)!=len(root['sheets']):raise ValueError('READBACK duplicate exported sheet identity')
+    if len(sheets)!=len(root['sheets']):raise ValueError('READBACK: duplicate exported sheet identity')
     declared={s['recordGuid']:s for s in want['sheets']}
+    if len(declared)!=len(want['sheets']):raise ValueError('READBACK: duplicate authored sheet identity')
     visuals=0
     for guid,s in declared.items():
-        if guid not in sheets:raise ValueError('READBACK missing authored sheet '+str(s.get('displayName')))
+        if guid not in sheets:raise ValueError('READBACK: missing authored sheet '+str(s.get('displayName')))
         current=sheets[guid]
         contains(current,{k:v for k,v in s.items() if k not in ('order','workloadItemEntityVisuals')},'sheet/'+guid)
         listed=current.get('workloadItemEntityVisuals',[]);exported={v['visualId']:v for v in listed}
-        authored={v['visualId']:v for v in s.get('workloadItemEntityVisuals',[])}
-        if len(exported)!=len(listed) or set(exported)!=set(authored):
-            raise ValueError('READBACK visual identity inventory differs on sheet '+guid)
-        for vid,v in authored.items():contains(exported[vid],v,'sheet/visual/'+vid)
+        authored_list=s.get('workloadItemEntityVisuals',[]);authored={v['visualId']:v for v in authored_list}
+        if len(exported)!=len(listed):raise ValueError('READBACK: duplicate exported visual identity on '+guid)
+        if len(authored)!=len(authored_list):raise ValueError('READBACK: duplicate authored visual identity on '+guid)
+        if set(exported)!=set(authored):
+            raise ValueError('READBACK: visual identity inventory differs on sheet '+guid)
+        for vid,v in authored.items():contains(exported[vid],v,'sheet/'+guid+'/visual/'+vid)
         visuals+=len(authored)
     for name,want_part in expected.items():
         if name=='definition.json':continue
-        if name not in actual:raise ValueError('READBACK missing authored part '+name)
+        if name not in actual:raise ValueError('READBACK: missing authored part '+name)
         if name.endswith('/dataInput.json'):
             columns=actual[name].get('columns',[]);records={c['measureGuid']:c for c in columns}
-            if len(records)!=len(columns):raise ValueError('READBACK duplicate exported input identity')
+            if len(records)!=len(columns):raise ValueError('READBACK: duplicate exported input identity')
             for c in want_part.get('columns',[]):
-                if c['measureGuid'] not in records:raise ValueError('READBACK missing input record')
+                if c['measureGuid'] not in records:raise ValueError('READBACK: missing input record')
                 contains(records[c['measureGuid']],c,name+'/'+str(c['measureGuid']))
         elif name.endswith('/sheet.json'):
             part=copy.deepcopy(want_part);props=part.get('properties')
             if isinstance(props,dict):
-                for k in DEFERRED_SHEET_FIELDS:props.pop(k,None)
+                for k in DEFERRED_SHEET_FIELDS:
+                    if props.get(k)==[]:props.pop(k)
             contains(actual[name],part,name)
         else:contains(actual[name],want_part,name)
     return {'status':'passed-authored-fields','sheets':len(declared),'parts':len(expected)-1,
-            'visuals':visuals,'runtime':'not-run'}
+            'visuals':visuals,'nativeCalculation':'not-tested','dashboardGeometry':'not-checked',
+            'runtime':'not-run'}
