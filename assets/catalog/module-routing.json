@@ -790,6 +790,52 @@
         "runtime.maintenance_shells.blank_powertable",
         "runtime.maintenance_shells.add_deferred_powertables"
       ]
+    },
+    "planning-blend": {
+      "phase": "local",
+      "description": "Construct the portable blend definition, target mappings and target Values assignment for resolved Planning forecasts. Returns the blend part and its assignment for local composition, so the callables are the shipped path.",
+      "inputs": "Current authored application, target Planning visual UUID and contributions keyed by owning source visual UUID. Specify source-local measure keys and a strategy for each destination row and column dimension.",
+      "command": "",
+      "symbols": [
+        "runtime.blend.planning_blend_from_visuals",
+        "runtime.blend.planning_blend"
+      ]
+    },
+    "planning-constant-mapping": {
+      "phase": "local",
+      "description": "Use Constant for a fixed destination member and Match on shared dimensions of a From Sheets forecast.",
+      "inputs": "Source visual UUID and measure GUID, target visual UUID, ordered target dimensions, fixed dimension and exact member.",
+      "command": "python scripts/plan.py construct-native constant-mapping --input constant-mapping-request.json --out constant-mapping.json",
+      "symbols": [
+        "runtime.blend.planning_constant_mapping"
+      ]
+    },
+    "planning-attribute-mapping": {
+      "phase": "local",
+      "description": "Construct a standalone From Sheets dimension mapping for an additive forecast grouped by a source member attribute.",
+      "inputs": "Source visual UUID and measure GUID, target visual UUID, ordered target dimensions, selected attribute table and qualified column. Remaining dimensions match.",
+      "command": "python scripts/plan.py construct-native attribute-mapping --input attribute-mapping-request.json --out attribute-mapping.json",
+      "symbols": [
+        "runtime.blend.planning_attribute_mapping"
+      ]
+    },
+    "planning-mapping-table": {
+      "phase": "local",
+      "description": "Translate source keys to destination members through a Planning mapping sheet and match shared dimensions.",
+      "inputs": "Target and source visual UUIDs, source forecast ID, ordered target dimensions, lookup sheet UUID, source key pairs, shared output column identity and optional separator.",
+      "command": "python scripts/plan.py construct-native mapping-table --input mapping-table-request.json --out mapping-table.json",
+      "symbols": [
+        "runtime.blend.planning_mapping_table"
+      ]
+    },
+    "planning-repeat-mapping": {
+      "phase": "local",
+      "description": "Repeat a source price or rate on each member of an extra destination dimension and match shared dimensions.",
+      "inputs": "Target and source visual UUIDs, source measure ID, ordered target dimensions and repeated dimension.",
+      "command": "python scripts/plan.py construct-native repeat-mapping --input repeat-mapping-request.json --out repeat-mapping.json",
+      "symbols": [
+        "runtime.blend.planning_repeat_mapping"
+      ]
     }
   },
   "modules": [
@@ -1085,7 +1131,16 @@
         "rolling forecast",
         "time extension",
         "monthly forecasting",
-        "forecast hierarchy"
+        "forecast hierarchy",
+        "open period",
+        "closed period",
+        "extend time",
+        "dateAxisBefore",
+        "dateAxisAfter",
+        "columnTimeLevels",
+        "column expansion",
+        "editable open periods",
+        "forecast calendar"
       ],
       "businessRequests": [
         "Plan a rolling forecast and time extension"
@@ -1098,6 +1153,18 @@
       "id": "TIME-INTELLIGENCE",
       "name": "Calculate period-to-date values and one-time columns",
       "guides": [
+        {
+          "file": "planning-date-formulas.md"
+        },
+        {
+          "file": "planning-date-business-use-cases.md"
+        },
+        {
+          "file": "planning-date-business-use-cases-part-02.md"
+        },
+        {
+          "file": "planning-date-business-use-cases-part-03.md"
+        },
         {
           "file": "forecast-time-intelligence.md"
         },
@@ -1119,7 +1186,23 @@
         "QTD",
         "SELECTEDVALUE",
         "YTD",
-        "actual forecast boundary"
+        "actual forecast boundary",
+        "planning date formulas",
+        "previous period price",
+        "date formula business use cases",
+        "VALUEAT",
+        "MOVINGSUM",
+        "MOVINGAVERAGE",
+        "SELECT.BYDATE",
+        "PERIOD_RANGE",
+        "hidden helper measure",
+        "period window",
+        "date-based eligibility",
+        "as-of month",
+        "parameter-driven formula",
+        "period commentary",
+        "YearMonth",
+        "FiscalYearPeriod"
       ],
       "businessRequests": [
         "Calculate period-to-date values and one-time columns"
@@ -1549,6 +1632,21 @@
       "name": "Construct formulas for calculated measures",
       "guides": [
         {
+          "file": "attribute-formulas.md"
+        },
+        {
+          "file": "planning-date-formulas.md"
+        },
+        {
+          "file": "planning-date-business-use-cases.md"
+        },
+        {
+          "file": "planning-date-business-use-cases-part-02.md"
+        },
+        {
+          "file": "planning-date-business-use-cases-part-03.md"
+        },
+        {
           "file": "formula-equality.md"
         },
         {
@@ -1562,7 +1660,22 @@
       "aliases": [
         "calculated value",
         "formula",
-        "expression"
+        "expression",
+        "formula measure",
+        "prior period growth",
+        "grow the prior month",
+        "increase the previous period",
+        "COLUMN.",
+        "previous month times",
+        "column offset",
+        "leaf index",
+        "first leaf",
+        "COLUMN.ADDMONTH",
+        "COLUMN.ADDQUARTER",
+        "COLUMN.ADDYEAR",
+        "COLUMN.LEAFINDEX",
+        "derived measure",
+        "revenue calculation"
       ],
       "businessRequests": [
         "Construct formulas for calculated measures"
@@ -2754,6 +2867,91 @@
       "prerequisites": "A resolved category dimension and the measures for each required bucket of a recipe; row dimensions and an AC value for a Matrix table; an explicit request before setting the Plan-wide theme.",
       "limitations": "Writes chart templates and bindings and, on a chart spec that asks for it, the IBCS chart theme with its measure and variance colors; charts default to the Plan theme, a chart's data labels into the chart store slice the Data Label panel writes, Matrix tables, message titles, footnotes and, on explicit request, the Plan theme type. Data labels need no feature switch, are keyed by the measure's field name rather than its bucket, and a theme change strips their color, background, size and bold. A chart's background, global font and variance labels are not written. Other IBCS chart styling (title and number settings, ranking, deviation callouts) is not written. Planning grids follow the Plan theme only when the tenant enables it. Threaded comments are not authorable. Rendering is not tested.",
       "coverage": "local"
+    },
+    {
+      "id": "BLEND-DIMENSION-MAPPING",
+      "name": "Roll up forecasts from different Planning sheets",
+      "guides": [
+        {
+          "file": "connected-planning-examples.md"
+        },
+        {
+          "file": "blend-dimension-mapping.md"
+        },
+        {
+          "file": "blend-use-cases.md"
+        }
+      ],
+      "operations": [
+        "planning-blend",
+        "planning-constant-mapping",
+        "planning-attribute-mapping",
+        "planning-mapping-table",
+        "planning-repeat-mapping"
+      ],
+      "aliases": [
+        "blend dimension mapping",
+        "roll up forecasts",
+        "consolidate forecasts",
+        "one budget line per source",
+        "constant mapping",
+        "fixed destination member",
+        "one fixed account",
+        "mapping table",
+        "forecast crosswalk",
+        "repeat the price",
+        "same rate",
+        "repeat across channels"
+      ],
+      "businessRequests": [
+        "Bring multiple planning sheets into the P&L, or consolidate sales and overhead plans in one income statement. Roll up forecasts from different grains under the appropriate accounts.",
+        "Consolidate forecasts from multiple sheets at different grains into a single monthly summary with each source under its own category.",
+        "Bring amounts from separate plans into specific rows of a common budget and keep the same periods.",
+        "Assign all forecast quantities to one fixed destination account per region and period.",
+        "Show each product price on every sales channel."
+      ],
+      "prerequisites": "Resolve each source forecast under its owning visual, target members, shared dimensions and destination visual.",
+      "limitations": "The visual-based helper resolves identities and orders the supplied rules. Resolve member names, attribute fields and mapping-sheet references for the chosen strategies. Destination import and grid results need separate verification.",
+      "coverage": "local",
+      "examples": [
+        "Place employee and product forecasts under Professional Services and Gross Revenue in one P&L by year and month."
+      ],
+      "connectedReportExamples": [
+        "Bring demand and capacity plans together for a quarterly S&OP review.",
+        "Build a warehouse inventory projection from purchase receipts and outbound shipment plans by fiscal period.",
+        "Combine web and partner demand with the price book for a monthly channel forecast.",
+        "Combine payroll and audit fee budgets in a quarterly FP&A report."
+      ]
+    },
+    {
+      "id": "PLANNING-ATTRIBUTE-ROLLUP",
+      "name": "Blend dimension mapping by a source member attribute",
+      "guides": [
+        {
+          "file": "blend-dimension-mapping.md"
+        }
+      ],
+      "operations": [
+        "resolve-measure-binding",
+        "planning-attribute-mapping"
+      ],
+      "aliases": [
+        "attribute rollup",
+        "by account type",
+        "by product family",
+        "by each employee's department"
+      ],
+      "businessRequests": [
+        "Summarize the SKU forecast on another sheet by product family and keep the monthly breakdown by region.",
+        "Roll up an account-level plan to account type on a summary sheet.",
+        "Group a detailed forecast by a property of each source member."
+      ],
+      "prerequisites": "Resolve the source-owned Planning forecast, its From Sheets binding, the grouping attribute and each shared dimension.",
+      "limitations": "One attribute rule and compatible shared dimensions. Reconcile target values with source values after application.",
+      "coverage": "local",
+      "examples": [
+        "Use the store plan on a summary sheet by store format, keeping the same region and month."
+      ]
     }
   ]
 }

@@ -28,7 +28,11 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # Blank create, rename and delete were removed from plan_operation, and the AI-schema chart
 # styling channel from chart_styling: plan-cli owns those item lifecycle writes in
 # skills-for-fabric, and chart styling keeps only the switch-free data-label channel.
-RUNTIME_CEILINGS = {"modules": 72, "lines": 9766, "subcommands": 49}
+# +3 modules for the restored blend capability: runtime.blend, runtime.attribute_formulas and
+# runtime.formula_intent. construct writes attribute columns, discover reports a matched formula
+# pattern, and construct-native builds the four mapping kinds; planning_blend returns the blend
+# part and its assignment for the composition the blend guide describes.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10010, "subcommands": 49}
 
 
 def cli_subcommands():

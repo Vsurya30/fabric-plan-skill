@@ -1,0 +1,46 @@
+{
+  "name": "Monthly pricing plan",
+  "sheets": [
+    {
+      "name": "Pricing",
+      "rows": [
+        "Product[Product]"
+      ],
+      "columns": [
+        "Period[Month]"
+      ],
+      "measures": [
+        {
+          "key": "price",
+          "label": "Price",
+          "kind": "Native",
+          "source": "Metrics[Price]"
+        },
+        {
+          "key": "qty",
+          "label": "Planned Quantity",
+          "kind": "DataInput"
+        },
+        {
+          "key": "priorPrice",
+          "label": "Prior Month Price",
+          "kind": "Formula",
+          "visible": false,
+          "formula": "VALUEAT(${price}, \"-1M\")"
+        },
+        {
+          "key": "revenue",
+          "label": "Projected Revenue",
+          "kind": "Formula",
+          "formula": "${qty} * ${priorPrice}"
+        },
+        {
+          "key": "change",
+          "label": "Price Change",
+          "kind": "Formula",
+          "formula": "${price} - ${priorPrice}"
+        }
+      ]
+    }
+  ]
+}

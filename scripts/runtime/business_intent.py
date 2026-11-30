@@ -17,6 +17,8 @@ ROUTES={
  'calculated-value':(['FORMULAS','F02'],['formula'],['expression','inputs','aggregation']),
  'rolling-forecast':(['F09','TIME-INTELLIGENCE'],['forecast'],['actuals','grain','openPeriod','openDefault','timezone']),
  'balance-roll-forward':(['ROLL-FORWARD','FORMULAS','F09','F12','F01'],['roll-forward-presentation','planning-totals','formula'],['grain','calendar','unit','seedAuthority','movements','signConvention','forecastCutoff','editableFields','dependencyStrategy','aggregation']),
+ 'sheet-forecast-rollup':(['BLEND-DIMENSION-MAPPING'],['planning-blend'],['sources','targetVisual','memberDimension','measureToMember','matchDimensions']),
+ 'sheet-attribute-rollup':(['PLANNING-ATTRIBUTE-ROLLUP','F19'],['resolve-measure-binding','planning-attribute-mapping'],['sourceVisual','sourceMeasure','targetVisual','targetDimensions','attributeDimension','attributeTable','attributeColumn']),
  'reuse-values':(['F19'],['resolve-measure-binding'],['sourceOrigin','source','targetGrain','transformation','grainCompatibility']),
  'commentary':(['F05','TIME-INTELLIGENCE'],['input'],['grain','placement']),
  'comparison':(['F15'],['resolve-measure-binding'],['current','baseline','grain','difference','favorableDirection','unit']),

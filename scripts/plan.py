@@ -90,7 +90,7 @@ def build_parser():
     w=sp.add_parser('provision',help='Create or resume a Plan from config, model and spec; writes only to the named destination'); w.add_argument('--config',required=True); w.add_argument('--model',required=True); w.add_argument('--spec',required=True); w.add_argument('--run',required=True)
     ms=sp.add_parser('prepare-maintenance',help='Add deferred PowerTable sheets to a baseline; publish and bind the catalog separately');ms.add_argument('--baseline',required=True);ms.add_argument('--requests',required=True);ms.add_argument('--out',required=True)
     ps=sp.add_parser('prepare-scope',help='Map a spec onto supported features with retained scope and per-feature coverage');ps.add_argument('--spec',required=True);ps.add_argument('--model');ps.add_argument('--out',required=True)
-    cb=sp.add_parser('construct-native',help='Build one native source object, such as an anchor, rule or navigator, from a request'); cb.add_argument('action',choices=['anchor','number-parameter','input','formula','cube-settings','rule','weighted-rule','powertable-source','powertable-rows','navigator','dimension-mapping','table-column','bridge-consumer','contribution','embedded-planning']); cb.add_argument('--input',required=True); cb.add_argument('--out',required=True)
+    cb=sp.add_parser('construct-native',help='Build one native source object, such as an anchor, rule or navigator, from a request'); cb.add_argument('action',choices=['anchor','number-parameter','input','formula','cube-settings','rule','weighted-rule','powertable-source','powertable-rows','navigator','dimension-mapping','table-column','bridge-consumer','contribution','embedded-planning','attribute-mapping','constant-mapping','repeat-mapping','mapping-table']); cb.add_argument('--input',required=True); cb.add_argument('--out',required=True)
     for command,ti_help in (
         ('check-formula-syntax','Report native comparison-equality defects in a formula; runtime validation not run'),
         ('repair-formula-equality','Rewrite native comparison equality to a supported form; runtime validation not run'),
@@ -293,13 +293,15 @@ def main():
         from runtime.reference_views import audit
         save(args.out,audit(**load(args.input)))
     elif args.cmd=='construct-native':
-        from runtime import input_factories,rule_factories,powertable_factory,navigator_api,dimension_mapping,table_columns,connected_components,page_parameters,anchor_measures
+        from runtime import input_factories,rule_factories,powertable_factory,navigator_api,dimension_mapping,table_columns,connected_components,page_parameters,anchor_measures,blend
         from runtime.cube_contract import multi_dimension_settings
         factories={'anchor':anchor_measures.apply_anchors,'number-parameter':page_parameters.number_parameter,'input':input_factories.input_create,'formula':input_factories.formula_create,'rule':rule_factories.new_rule,'weighted-rule':rule_factories.measure_weighted_rule,
           'powertable-source':powertable_factory.source_request,'powertable-rows':powertable_factory.row_save,'navigator':navigator_api.state,
           'dimension-mapping':dimension_mapping.dimension_mapping,'table-column':table_columns.column_config,
           'bridge-consumer':connected_components.bridge_consumer,'contribution':connected_components.contribution,
-          'embedded-planning':connected_components.embedded_planning,'cube-settings':multi_dimension_settings}
+          'embedded-planning':connected_components.embedded_planning,'cube-settings':multi_dimension_settings,
+          'attribute-mapping':blend.planning_attribute_mapping,'constant-mapping':blend.planning_constant_mapping,
+          'repeat-mapping':blend.planning_repeat_mapping,'mapping-table':blend.planning_mapping_table}
         save(args.out,factories[args.action](**load(args.input)));print('Constructed source-contract payload; destination compatibility/execution not yet verified.')
     elif args.cmd=='prepare-maintenance':
         from runtime.maintenance_shells import add_deferred_powertables
