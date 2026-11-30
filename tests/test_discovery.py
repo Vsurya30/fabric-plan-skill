@@ -157,4 +157,52 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual([x['timeIntervalUnit'] for x in props['visualState']['columnDimensions']],['Year','Quarter'])
         self.assertEqual(spec,original)
 
+
+class DiscoverLimitTests(unittest.TestCase):
+    QUERY = 'build a budget plan with input and charts'
+
+    def setUp(self):
+        from runtime.discovery import discover
+        self.discover = discover
+
+    def test_a_ranked_query_returns_the_top_three_and_reports_the_rest(self):
+        from runtime.discovery import render
+        result = self.discover(self.QUERY)
+        everything = self.discover(self.QUERY, limit=None)
+        self.assertEqual(result['count'], 3)
+        self.assertGreater(result['matched'], 3)
+        self.assertEqual([m['id'] for m in result['modules']], [m['id'] for m in everything['modules'][:3]])
+        self.assertIn(f"top 3 of {result['matched']} matches", render(result))
+
+    def test_limit_and_all_widen_the_result(self):
+        total = self.discover(self.QUERY, limit=None)
+        self.assertEqual(total['count'], total['matched'])
+        self.assertEqual(self.discover(self.QUERY, limit=5)['count'], 5)
+        for bad in (0, -1, True, '3'):
+            with self.subTest(limit=bad), self.assertRaisesRegex(ValueError, 'positive whole number'):
+                self.discover(self.QUERY, limit=bad)
+
+    def test_a_named_module_and_the_full_list_are_not_cut(self):
+        self.assertEqual(self.discover(module='F27')['count'], 1)
+        listing = self.discover()
+        self.assertEqual(listing['count'], listing['matched'])
+        self.assertGreater(listing['count'], 3)
+
+    def test_no_guide_operation_or_callable_is_repeated(self):
+        for module in self.discover(limit=None)['modules']:
+            with self.subTest(module=module['id']):
+                commands = [g['command'] for g in module['guides']]
+                operations = [op['id'] for op in module['operations']]
+                self.assertEqual(len(commands), len(set(commands)))
+                self.assertEqual(len(operations), len(set(operations)))
+                for op in module['operations']:
+                    self.assertEqual(len(op['symbols']), len(set(op['symbols'])), op['id'])
+
+    def test_the_command_line_rejects_limit_with_all(self):
+        command = [sys.executable, str(Path(__file__).resolve().parents[1] / 'scripts/plan.py'),
+                   'discover', self.QUERY, '--limit', '2', '--all']
+        run = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn('not allowed with', run.stderr)
+
 if __name__=='__main__':unittest.main()

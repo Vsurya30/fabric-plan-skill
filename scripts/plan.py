@@ -16,6 +16,7 @@ def build_parser():
     p=argparse.ArgumentParser(description=__doc__); sp=p.add_subparsers(dest='cmd',required=True)
     ds=sp.add_parser('discover',help='Find bundled guides and supported operations for a business request; local/read-only')
     ds.add_argument('query',nargs='?',default='');ds.add_argument('--module');ds.add_argument('--list',action='store_true');ds.add_argument('--json',action='store_true')
+    dl=ds.add_mutually_exclusive_group();dl.add_argument('--limit',type=int,default=3,help='Ranked matches to show (default 3)');dl.add_argument('--all',action='store_true',help='Show every ranked match')
     uc=sp.add_parser('usecase',help='Self-contained five-business-case discovery, model intake and local construction')
     uc.add_argument('action',choices=['list','show','model','build']);uc.add_argument('--case');uc.add_argument('--recipe');uc.add_argument('--config');uc.add_argument('--model');uc.add_argument('--run');uc.add_argument('--name');uc.add_argument('--out')
     bi=sp.add_parser('plan-intent',help='Route agent-interpreted business outcomes, dependencies and unresolved decisions; local only')
@@ -168,7 +169,7 @@ def main():
         print('Saved business decisions and execution routes; no live actions.')
     elif args.cmd=='discover':
         from runtime.discovery import discover,render
-        result=discover(args.query,args.module)
+        result=discover(args.query,args.module,None if args.all else args.limit)
         print(dumps(result) if args.json else render(result,compact=args.list or not(args.query or args.module)))
     elif args.cmd=='resolve-measure-binding':
         from runtime.measure_bindings import resolve_measure
