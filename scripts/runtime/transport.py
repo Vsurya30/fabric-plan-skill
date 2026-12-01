@@ -37,9 +37,12 @@ def is_secret_key(key):
 class Client:
     def __init__(self,base,token_env,allowed_hosts=None,journal=None,adapter=None,sleep=time.sleep):
         self.base=base.rstrip('/'); self.token_env=token_env
-        host='api.fabric.microsoft.com'
-        if self.base!='https://'+host+'/v1' or (allowed_hosts is not None and host not in allowed_hosts):
+        p=urllib.parse.urlsplit(self.base)
+        host=p.netloc
+        if p.scheme!='https' or host!='api.fabric.microsoft.com' or p.path.rstrip('/')!='/v1':
             raise ValueError('Expected the public Fabric API base https://api.fabric.microsoft.com/v1')
+        if allowed_hosts is not None and host not in allowed_hosts:
+            raise ValueError('API host is outside the explicitly allowed hosts')
         self.journal=Path(journal or 'run'); self.journal.mkdir(parents=True,exist_ok=True)
         self.adapter=adapter or self._http; self.sleep=sleep
         self.check_url(base)

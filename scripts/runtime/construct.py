@@ -300,6 +300,8 @@ def build(model,spec,registry=None):
     for sheet in sheets:
         if sheet['recordGuid'] in embedded:
             sheet['isHidden'] = True
+    from .bridge import INFOBRIDGE_PATH,portable
+    raw[INFOBRIDGE_PATH]=portable([],[])
     return {'raw':raw,'envelope':pack(raw),'registry':registry.entries,'identities':identities,
       'dashboardIdentities':dashboard_identities,
       'evidence':{'construction':'generated','applicationComplete':False,
