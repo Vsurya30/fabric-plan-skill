@@ -51,6 +51,8 @@ def bridge_consumer(field, visual_id, measure_id, label, *, order=0, aggregation
     if field['columnType']!='Column' or field['dataType'] not in ('Double','Int64','Decimal'): raise ValueError('Numeric InfoBridge output required')
     if not isinstance(visual_id,str) or not visual_id.strip() or not isinstance(label,str) or not label.strip() or isinstance(order,bool) or not isinstance(order,int) or order<0: raise ValueError('Destination visual/label/order required')
     aggregation=product_aggregation(aggregation)
+    # Narrower than the published enum: this is the set with observed bridge-consumer evidence.
+    # Count is a legal source aggregation and a grid total, but was never seen on this path.
     if aggregation not in ('sum','min','max','average'): raise ValueError('Unverified consumer aggregation')
     assignment={k:copy.deepcopy(field[k]) for k in required}
     assignment.update(aggregationType=aggregation,bucketId='ameasure',customName=label,customSource=True,

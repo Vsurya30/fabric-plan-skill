@@ -147,11 +147,11 @@ class SemanticValueTests(unittest.TestCase):
 
     def test_source_aggregation_vocabulary_is_the_bundled_public_enum(self):
         from runtime.construct import schema
-        from runtime.semantic_values import AGGREGATIONS
+        from runtime.identity import SOURCE_AGGREGATIONS
         from runtime.validate import Schemas
         doc=Schemas().docs[schema('Planning/Properties')]
         enum=doc['definitions']['PivotAssignment']['properties']['aggregationType']['enum']
-        self.assertEqual(AGGREGATIONS,set(enum))
+        self.assertEqual(SOURCE_AGGREGATIONS,set(enum))
 
     def test_validate_plan_rejects_an_aggregation_outside_the_public_enum(self):
         m,s=model_spec()
@@ -163,6 +163,19 @@ class SemanticValueTests(unittest.TestCase):
         amount['aggregationType']='maximum'
         with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
         amount['aggregationType']='sum'
+        self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
+
+    def test_validate_plan_rejects_a_nested_filter_aggregation_outside_the_enum(self):
+        m,s=model_spec()
+        result=build_application(m,s)
+        nested=[a for o in result['raw'].values() if isinstance(o.get('properties'),dict)
+                for reg in (o['properties'].get('superFilterAssignments') or [])
+                for a in (reg.get('pivotAssignments') or []) if a.get('aggregationType')=='sum']
+        self.assertTrue(nested,'Filter cards must carry their field assignment')
+        assignment=nested[0]
+        assignment['aggregationType']='maximum'
+        with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
+        assignment['aggregationType']='max'
         self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
 
     def test_grouping_and_dax_are_not_reaggregated(self):

@@ -34,9 +34,12 @@ Keep the physical field identity and use the Planning `ameasure` bucket. For exa
 This is a contract excerpt, not a full assignment. Use
 `runtime.semantic_values.semantic_value` for complete catalog-based bindings.
 Supported numeric types are Int64, Double and Decimal. Current source aggregations
-are sum, average, min, max and count; input aliases Avg/Average normalize to
-`average`. Honor explicit source aggregation choices. DAX measures retain
-`columnType: "Measure"` and do not receive an implicit-column aggregation.
+are sum, average, min, max and count; the input aliases `avg`, `minimum` and
+`maximum` fold toward those enumerated names, and both the persisted
+`aggregationType` and the identity prefix carry the name the schema publishes
+(`MAX__Facts[Amount]`, not `MAXIMUM__Facts[Amount]`). Honor explicit source
+aggregation choices. DAX measures retain `columnType: "Measure"` and do not
+receive an implicit-column aggregation.
 
 ## Source aggregation and grid totals are separate
 

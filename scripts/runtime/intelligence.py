@@ -8,7 +8,7 @@ from pathlib import Path
 from .construct import field, guid, schema, sheet_properties
 from .codec import dumps,load
 from .semantic_values import semantic_value
-from .identity import product_aggregation
+from .identity import SOURCE_AGGREGATIONS, product_aggregation
 from .paths import ASSETS
 
 TREE_VISUAL_TYPES = {'DECOMPOSITION_TREE': 'Decomposition tree',
@@ -153,7 +153,7 @@ def card(model,spec,registry, *, query_fields=()):
         required={'id','sourceId','queryId','tableName','columnName','columnType','dataType','sourceType','measureGuid'}
         if not required<=a.keys() or a['sourceType']!='InfoBridge' or a['dataType'] not in ('Int64','Double','Decimal') or a['sourceId']!=key:
             raise ValueError('Incomplete registered InfoBridge KPI field')
-        if product_aggregation(spec.get('aggregation')) not in ('sum','min','max','count','average'): raise ValueError('Query KPI requires explicit aggregation')
+        if product_aggregation(spec.get('aggregation')) not in SOURCE_AGGREGATIONS: raise ValueError('Query KPI requires explicit aggregation')
         a.update(customSource=True,dataRoleType='Measure',order=0,isFlatHierarchy=False)
     a['bucketId']='AC';a['customName']=spec['label']
     if not source and spec.get('aggregation'): a['aggregationType']=product_aggregation(spec['aggregation'])
