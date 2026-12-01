@@ -80,7 +80,11 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # the citation included). The published five-name set moved to runtime.identity.SOURCE_AGGREGATIONS so
 # four modules stop restating the tuple (-1, name length is free), and the bridge-consumer guard now
 # records why it stays narrower than that enum (+2).
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10411, "subcommands": 49}
+# +20 lines: validate.public_schema_view normalizes reviewed native DataInput extensions emitted by
+# runtime.input_factories and accepted by Fabric (LongText, nullable prevent_null, extended text
+# field_validation/roll_up_delimiter, MultiSelect/Person/Checkbox/Simulation, Boolean data_type,
+# and VisualColumn.Formula) while keeping malformed or unknown shapes as schema-conflicts.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10431, "subcommands": 49}
 
 
 def cli_subcommands():
