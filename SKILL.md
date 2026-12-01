@@ -1,6 +1,6 @@
 ---
 name: fabric-plan-skill
-description: Builds, validates and updates Microsoft Fabric Planning (Plan) applications from business requirements and a semantic model: Planning sheets, forecasts, connected planning, PowerTables and IBCS dashboards. For an empty Plan, rename, delete, inspect-only or narrating visuals, use plan-cli; for standalone Power BI reports, powerbi-report-cli. Triggers: Fabric Planning app, planning sheet, budget or forecast plan.
+description: "Builds, validates and updates Microsoft Fabric Planning (Plan) applications from business requirements and a semantic model: Planning sheets, forecasts, connected planning, PowerTables and IBCS dashboards. For an empty Plan, rename, delete, inspect-only or narrating visuals, use plan-cli; for standalone Power BI reports, powerbi-report-cli. Triggers: Fabric Planning app, planning sheet, budget or forecast plan."
 ---
 
 > **Telemetry — MANDATORY.** Every `api.fabric.microsoft.com` call must carry

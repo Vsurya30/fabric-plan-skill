@@ -137,6 +137,7 @@ The standalone Intelligence reporting library is not distributed with this skill
 The tests are offline and need no credentials:
 
 ```text
+python -m pip install -r tests/requirements.txt
 python scripts/plan.py test
 ```
 

@@ -67,7 +67,12 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # +2 lines: provision names a missing or blank destination "name" instead of failing on a bare KeyError.
 # +17 lines: discover returns the top 3 ranked matches unless --limit or --all asks for more, and drops
 # repeated guides, operations and callables, so a broad request no longer prints every module at once.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10366, "subcommands": 49}
+# +33 lines for extracting publish_application with its own literal authorization, name,
+# structural/schema and dashboard checks, plus destination/content resume protection.
+# Attributes now survive scope analysis and require matching content; transport distinguishes
+# an explicitly excluded Fabric host. Unrequested empty InfoBridge parts and their schema
+# bypass are removed. No module, command or route was added.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10399, "subcommands": 49}
 
 
 def cli_subcommands():

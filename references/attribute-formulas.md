@@ -12,7 +12,7 @@ In the reference case, the sheet has ProductName and RegionName on Rows and Gros
 
 For a fresh sheet, allocate one UUID per attribute registration and retain it with the sheet spec for retries. For an existing sheet, reuse the registration matching the owning visual, owner field and attribute field. Separate registrations can point to the same semantic column.
 
-A draft built with `plan.py build` carries the key through the sheet constructor and passes the structural checks. The resumable provisioning preflight does not list `attributes` among its sheet modules yet, so a spec sent through that route is refused with `Unconsumed/unsupported sheet modules: attributes`; construct the sheet locally instead.
+A draft built with `plan.py build` carries the key through the sheet constructor and passes the structural checks. Resumable provisioning also supports the `planning.attributes` capability: scope analysis preserves the registrations, preflight accepts them, and a requested capability without matching attribute content remains incomplete.
 
 ```python
 from uuid import uuid4

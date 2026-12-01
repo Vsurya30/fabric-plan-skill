@@ -21,7 +21,8 @@ from runtime.layout import audit
 from runtime.pivots import compile_pivots
 from runtime.public_alignment import audit_geometry
 from runtime.transport import Client
-from runtime.workflow import preflight, provision
+from runtime.workflow import preflight, provision, publish_application, SUPPORTED
+from runtime.planning_presentation import build_application
 
 TOKEN_ENV = 'FABRIC_PLAN_INDEPENDENT_TEST_TOKEN'
 
@@ -212,6 +213,97 @@ class WorkflowRegressionTests(unittest.TestCase):
             return Client(base, env, allowed, journal, server.public, sleep=lambda seconds: None)
         with patch('runtime.workflow.Client', client):
             return provision(config, model, spec, directory)
+
+    def test_publish_refuses_empty_infobridge_before_any_request(self):
+        from runtime.bridge import portable
+        config, model, spec = self.inputs()
+        authored = build_application(model, spec)
+        for graph in (portable([], []), {'sources': []}, None):
+            authored['raw']['connectedPlanning/infobridge.json'] = graph
+            with self.subTest(graph=graph), patch('runtime.workflow.Client') as client, \
+                    self.assertRaisesRegex(ValueError, 'PUBLIC_SCHEMA_VALIDATION'):
+                publish_application(config, authored, self.directory / 'invalid-bridge')
+            client.assert_not_called()
+
+    def test_publish_requires_literal_write_authorization(self):
+        config, model, spec = self.inputs()
+        authored = build_application(model, spec)
+        for authorization in (False, None, 'true', 1):
+            with self.subTest(authorization=authorization), patch('runtime.workflow.Client') as client, \
+                    self.assertRaisesRegex(ValueError, 'Current user authorization required'):
+                publish_application(dict(config, authorizedMutation=authorization),
+                                    authored, self.directory / 'unauthorized')
+            client.assert_not_called()
+
+    def test_publish_rejects_missing_dashboard_evidence_before_requests(self):
+        config, model, spec = self.inputs()
+        authored = build_application(model, spec)
+        authored['dashboardIdentities'] = []
+        with patch('runtime.workflow.Client') as client, \
+                self.assertRaisesRegex(ValueError, 'every Intelligence dashboard'):
+            publish_application(config, authored, self.directory / 'no-dashboard')
+        client.assert_not_called()
+
+    def test_publish_resume_rejects_destination_and_authored_content_drift(self):
+        from runtime.codec import save
+        config, model, spec = self.inputs()
+        authored = build_application(model, spec)
+        directory = self.directory / 'publish-resume'
+        directory.mkdir()
+        save(directory / 'created-plan.json', {'status': 201, 'body': {'id': 'synthetic-plan'}})
+        with patch('runtime.workflow.Client'), \
+                patch('runtime.workflow.home_readback', return_value=('present-in-saved-read', None)), \
+                patch('runtime.workflow.plan_operation') as create:
+            self.assertEqual(publish_application(config, authored, directory)['planId'], 'synthetic-plan')
+            for changed_config, changed_app in (
+                    (dict(config, workspaceId='another-workspace'), authored),
+                    (config, dict(authored, homeSpec=dict(authored['homeSpec'], order=2)))):
+                with self.subTest(config=changed_config), \
+                        self.assertRaisesRegex(ValueError, 'Resume with the same destination'):
+                    publish_application(changed_config, changed_app, directory)
+            create.assert_not_called()
+
+    def test_publish_missing_receipt_id_does_not_retry_create(self):
+        config, model, spec = self.inputs()
+        authored = build_application(model, spec)
+        directory = self.directory / 'missing-id'
+        with patch('runtime.workflow.Client'), \
+                patch('runtime.workflow.plan_operation', return_value={'status': 201, 'body': {}}) as create:
+            for _ in range(2):
+                with self.assertRaisesRegex(ValueError, 'Create receipt has no Plan ID'):
+                    publish_application(config, authored, directory)
+            self.assertEqual(create.call_count, 1)
+
+    def test_attribute_capability_survives_scope_preflight_and_provision(self):
+        from runtime.attribute_formulas import attribute_ref
+        from runtime.scope import prepare_scope
+        config, model, spec = self.inputs()
+        model['fields'].append({'id': 'Employee[Department]', 'tableName': 'Employee',
+                                'columnName': 'Department', 'columnType': 'Column', 'dataType': 'String'})
+        attribute = {'id': '00000000-0000-4000-8000-000000000001',
+                     'owner': 'Employee[Employee]', 'field': 'Employee[Department]'}
+        spec['requiredCapabilities'].append('planning.attributes')
+        spec['sheets'][0]['attributes'] = [attribute]
+        spec['sheets'][0]['measures'].append({'key': 'department', 'kind': 'Formula',
+            'label': 'Department flag', 'formula': f'IF({attribute_ref(attribute["id"])} == "Core", 1, 0)'})
+        scoped = prepare_scope(spec, SUPPORTED, model)
+        self.assertTrue(scoped['completeOriginalScope'])
+        self.assertEqual(scoped['spec']['sheets'][0]['attributes'], [attribute])
+        preflight(scoped['spec'])
+        server = WorkflowServer()
+        def client(base, env, allowed=None, journal=None):
+            return Client(base, env, allowed, journal, server.public, sleep=lambda seconds: None)
+        with patch('runtime.workflow.Client', client):
+            result = provision(config, model, spec, self.directory / 'attributes')
+        self.assertTrue(result['originalScopeComplete'])
+        properties = next(value['properties'] for path, value in server.raw.items()
+                          if path.endswith('/properties.json') and 'attributeColumns' in value.get('properties', {}))
+        self.assertEqual(properties['attributeColumns']['items'][0]['id'], attribute['id'])
+        self.assertEqual(properties['attributeColumns'], properties['visualState']['attributes'])
+        empty = copy.deepcopy(spec)
+        empty['sheets'][0].pop('attributes')
+        empty['sheets'][0]['measures'].pop()
+        self.assertFalse(prepare_scope(empty, SUPPORTED, model)['completeOriginalScope'])
 
     def test_a_destination_without_a_plan_name_is_refused_before_any_request(self):
         config, model, spec = self.inputs()

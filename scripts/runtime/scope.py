@@ -9,7 +9,7 @@ import copy,re
 TOP={'name','sheets','requiredCapabilities','home','dashboards','theme'}
 SHEET={'name','sheetId','visualId','rows','columns','measures','pivots','activePivot','capabilities','pivot',
        'row_expand_state_config','filterContextSettings','superFilterAssignments','header','comments','hidden',
-       'dimensionKeyGroups','dimensionKeyOverrides','dimensionIdMappings','dimensionSkipSupport','lookupContextAssignments','context','columnTimeLevels','conditionalFormatting'}
+       'dimensionKeyGroups','dimensionKeyOverrides','dimensionIdMappings','dimensionSkipSupport','lookupContextAssignments','context','columnTimeLevels','conditionalFormatting','attributes'}
 CONTROL=re.compile(r'lock|approval|permission|security|access.?policy',re.I)
 VISIBILITY=re.compile(r'rls|ols|security|row.?access|data.?access|visibility.?policy',re.I)
 MEASURE_COMMON={'key','kind','label','description','visible','aggregation','columnAggregation','inputKind','visual_column','anchor'}
@@ -147,6 +147,7 @@ def prepare_scope(spec, supported, model=None):
     if out.get('home'):caps.add('home.text')
     # Availability of a constructor is not evidence that requested content exists.
     configured={'planning.anchor-measure':any('anchor' in m for s in out['sheets'] for m in s['measures']),
+        'planning.attributes':any(s.get('attributes') for s in out['sheets']),
         'planning.conditional-formatting':any(s.get('conditionalFormatting') for s in out['sheets']),
         'planning.filter-context':any(s.get('context') or any(r.get('isContextDimension') for r in s.get('superFilterAssignments',[])) for s in out['sheets']),
         'intelligence.slicers':any(d.get('slicers') for d in out.get('dashboards',[])),

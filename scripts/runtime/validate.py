@@ -6,7 +6,7 @@ import re, uuid, urllib.parse, decimal, copy, json
 from pathlib import Path
 from .codec import load,sha,pointer_get,dumps
 from .identity import native_id
-from .construct import acyclic
+from .construct import acyclic,schema
 from .paths import ASSETS
 class SchemaGap(ValueError): pass
 class Invalid(ValueError): pass
@@ -386,10 +386,11 @@ def public_schema_view(path,obj):
 def schema_report(raw):
     s=Schemas(); result=[]
     for path,obj in raw.items():
-        if not isinstance(obj,dict) or '$schema' not in obj: result.append({'path':path,'status':'uncovered','reason':'No declared schema'}); continue
-        candidate,extensions=public_schema_view(path,obj)
+        expected=schema('ConnectedPlanning/Infobridge') if path=='connectedPlanning/infobridge.json' else None
+        if expected is None and (not isinstance(obj,dict) or '$schema' not in obj): result.append({'path':path,'status':'uncovered','reason':'No declared schema'}); continue
+        candidate,extensions=public_schema_view(path,obj) if isinstance(obj,dict) else (obj,[])
         try:
-            s.check(candidate,candidate['$schema'])
+            s.check(candidate,expected or candidate['$schema'])
             result.append({'path':path,'status':'passed-native-extension' if extensions else 'passed-public-schema',
                            **({'reason':'; '.join(extensions)} if extensions else {})})
         except Invalid as e: result.append({'path':path,'status':'schema-conflict','reason':str(e)})

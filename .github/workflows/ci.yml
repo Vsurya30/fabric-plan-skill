@@ -22,8 +22,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: "24"
-      - name: Install pytest
-        run: python -m pip install --quiet pytest coverage
+      - name: Install test dependencies
+        run: python -m pip install --quiet -r tests/requirements.txt
       - name: Unit tests, tool syntax and CLI start-up
         run: tests/run-evals.sh --static
       - name: Runtime coverage ratchet

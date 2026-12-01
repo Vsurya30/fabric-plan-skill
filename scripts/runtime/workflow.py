@@ -10,9 +10,56 @@ from .validate import validate_plan,require_public_schema_acceptance
 from .surfaces import home_item,home_layout
 from .home_fit import EVERYONE, home_content_matches, readable_home_layout, require_published_home
 
-SUPPORTED={'planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
+SUPPORTED={'planning.attributes','planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
            'planning.pivots','planning.conditional-edit-policy','planning.dimension-id-mapping','planning.filter-context',
            'intelligence.slicers','intelligence.cards','intelligence.charts','intelligence.text','intelligence.embeds','intelligence.matrix','plan.theme','home.text','home.cards','home.visibility'}
+
+def publish_application(config,authored,run):
+    """Publish a fully composed, reviewed application and return its delivery evidence."""
+    if config.get('authorizedMutation') is not True:
+        raise ValueError('Current user authorization required')
+    if not isinstance(config.get('name'),str) or not config['name'].strip():
+        raise ValueError('The destination file needs a non-empty "name": the Plan display name')
+    raw=authored['raw']
+    if config['name']!=raw['definition.json']['workloadItemName']:
+        raise ValueError('Creation name and authored Plan name differ')
+    require_public_schema_acceptance(raw)
+    validate_plan(raw)
+    from .public_alignment import check_placements
+    dashboards=[check_placements(raw,d) for d in authored.get('dashboardIdentities',[])]
+    declared={s['recordGuid'] for s in raw['definition.json']['sheets'] if s['sheetType']=='REPORTING'}
+    if not declared or declared!={d['sheetGuid'] for d in dashboards}:
+        raise ValueError('Full application requires every Intelligence dashboard and its embedded grid placement')
+    run=Path(run);run.mkdir(parents=True,exist_ok=True)
+    signature=sha(dumps({'target':{k:config[k] for k in ('apiBase','workspaceId','name') if k in config},
+                         'raw':raw,'home':authored['home'],'homeSpec':authored['homeSpec']}))
+    checkpoint=run/'application-target.json'
+    if checkpoint.exists():
+        if load(checkpoint)!=signature:
+            raise ValueError('Resume with the same destination, authored application and Home')
+    else:
+        save(checkpoint,signature)
+    client=Client(config['apiBase'],config['tokenEnvironment'],config.get('allowedHosts'),run/'public-api')
+    receipt=run/'created-plan.json'
+    if (run/'public-api/create-blank.intent.json').exists() or (run/'initial-update.json').exists():
+        raise ValueError('This run began with a blank-create deployment. Resume it with its original package.')
+    if receipt.exists():
+        created=load(receipt)
+    else:
+        created=plan_operation(client,config['workspaceId'],'create',name=config['name'],
+                               definition=pack(raw),label='create-with-definition')
+        save(receipt,created)
+    plan=created.get('body',{}).get('id')
+    if not plan:
+        raise ValueError('Create receipt has no Plan ID. Reconcile the submitted operation before retrying.')
+    home=home_delivery(authored)
+    if home['gap'] is None:
+        home['persistence'],error=home_readback(client,config['workspaceId'],plan,authored)
+        if error is not None:
+            home['error']=error
+    else:
+        home['persistence']='not-applicable'
+    return {'planId':plan,'home':home,'dashboards':dashboards,'import':created.get('status')}
 
 def preflight(spec):
     requested=spec.get('requiredCapabilities')
@@ -24,7 +71,7 @@ def preflight(spec):
     for s in spec['sheets']:
         known={'name','sheetId','visualId','rows','columns','measures','pivots','activePivot','capabilities','pivot',
                'row_expand_state_config','filterContextSettings','superFilterAssignments','header','comments','hidden',
-               'dimensionKeyGroups','dimensionKeyOverrides','dimensionIdMappings','dimensionSkipSupport','lookupContextAssignments','context','columnTimeLevels','conditionalFormatting'}
+               'dimensionKeyGroups','dimensionKeyOverrides','dimensionIdMappings','dimensionSkipSupport','lookupContextAssignments','context','columnTimeLevels','conditionalFormatting','attributes'}
         if set(s)-known: raise ValueError('Unconsumed/unsupported sheet modules: '+', '.join(sorted(set(s)-known)))
         for m in s['measures']:
             if m['kind'] not in ('Native','Formula','DataInput','Forecast') or m.get('inputKind','Number')!='Number':
@@ -112,41 +159,22 @@ def provision(config,model,spec,run):
     check_application_defaults(authored['raw'],authored.get('home'))
     from .authoring_flow import require_authored_flow
     require_authored_flow(authored,spec)
-    client=Client(config['apiBase'],config['tokenEnvironment'],config.get('allowedHosts'),run/'public-api')
-    receipt=run/'created-plan.json'
-    # Run folders from the removed blank-create flow carry no created-plan.json receipt;
-    # resuming one here would create a second Plan, so refuse instead.
-    if (run/'public-api/create-blank.intent.json').exists() or (run/'initial-update.json').exists():
-        raise ValueError('This run began with a blank-create deployment. Resume it with its original package.')
     # acceptance.json only summarizes the create-time rectangles, so record what this run reviewed:
     # without it, a later export has no baseline that was not derived from itself.
     from .public_alignment import capture_geometry
     save(run/'dashboard-intent.json',capture_geometry(authored['raw']))
-    if receipt.exists():
-        created=load(receipt)
-    else:
-        created=plan_operation(client,config['workspaceId'],'create',name=config['name'],
-                               definition=pack(authored['raw']),label='create-with-definition')
-        save(receipt,created)
-    plan=created.get('body',{}).get('id')
-    if not plan: raise ValueError('Create receipt has no Plan ID. Reconcile the submitted operation before retrying.')
-    from .public_alignment import check_placements
-    dashboards=[check_placements(authored['raw'], d) for d in authored.get('dashboardIdentities', [])]
-    home=home_delivery(authored)
+    delivery=publish_application(config,authored,run)
+    plan=delivery['planId'];home=delivery['home'];dashboards=delivery['dashboards']
     if home['gap'] is not None:
-        home['persistence']='not-applicable'
         phase_errors=[{'phase':'home-role-content','status':'unsupported','error':home['gap']}]
+    elif home.get('error'):
+        phase_errors=[{'phase':'home-readback','status':'failed' if home['persistence']=='not-in-saved-read' else 'unverified',
+            'error':home['error'].rstrip('. ')+'; the Plan ID and run directory stay usable: the same command re-reads without creating a second Plan.'}]
     else:
-        # One public read after the create: the target, not the create request, decides what is stored.
-        home['persistence'],error=home_readback(client,config['workspaceId'],plan,authored)
-        if error is None: phase_errors=[]
-        else:
-            # A read that observed the layout missing is a failure; a read that could not be made is only unverified.
-            phase_errors=[{'phase':'home-readback','status':'failed' if home['persistence']=='not-in-saved-read' else 'unverified',
-                'error':error.rstrip('. ')+'; the Plan ID and run directory stay usable: the same command re-reads without creating a second Plan.'}]
+        phase_errors=[]
     defaults=require_delivery_phases(authored,home_visible=home['show'],dashboard_geometry=[d['sheetGuid'] for d in dashboards],
         dashboard_visibility=[s['recordGuid'] for s in authored['raw']['definition.json']['sheets'] if s['sheetType']=='REPORTING' and not s['isHidden']])
-    evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':created.get('status'),
+    evidence={'planId':plan,'construction':'passed','mandatoryDefaults':defaults,'import':delivery.get('import'),
         'visibilitySource':'public-create','dashboardIntent':'dashboard-intent.json',
         'home':home,'dashboards':dashboards,'calculation':'not-tested','inputEdits':'not-tested','connectedPropagation':'not-tested','rendering':'not-tested',
         'completion':'Supported application saved; evaluate retained scope and runtime checks separately',
