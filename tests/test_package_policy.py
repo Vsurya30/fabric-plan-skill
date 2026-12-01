@@ -84,7 +84,13 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # runtime.input_factories and accepted by Fabric (LongText, nullable prevent_null, extended text
 # field_validation/roll_up_delimiter, MultiSelect/Person/Checkbox/Simulation, Boolean data_type,
 # and VisualColumn.Formula) while keeping malformed or unknown shapes as schema-conflicts.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10431, "subcommands": 49}
+# +4 lines: planning_integrity._names folds brownfield aggregationType aliases (min/max/avg)
+# to the live product vocabulary (minimum/maximum/average) during repair while keeping existing
+# measure IDs intact.
+# +11 lines: restore live JetStream/XmlaClient vocabulary (minimum/maximum) in identity.py and
+# normalize minimum/maximum -> min/max only inside validate.public_schema_view for the stale
+# pinned Planning/Properties schema.
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10446, "subcommands": 49}
 
 
 def cli_subcommands():

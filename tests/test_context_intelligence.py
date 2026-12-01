@@ -171,11 +171,11 @@ class DashboardConstruction(unittest.TestCase):
         with self.assertRaises(ValueError):build(m,s)
         m,s=example();s['dashboards'][0]['slicers'].append({'field':'Version[Name]'})
         with self.assertRaises(ValueError):build(m,s)
-    def test_query_card_aggregation_uses_the_public_enum_name(self):
+    def test_query_card_aggregation_uses_the_live_product_name(self):
         m,s=example();f={'id':'Qcurrent[result-key]','sourceId':'Qcurrent[result-key]','queryId':'Qcurrent','tableName':'Current Result',
             'columnName':'Result','columnType':'Column','dataType':'Double','sourceType':'InfoBridge','measureGuid':'123'}
         p=card(m,{'field':f['id'],'label':'Planned cost','aggregation':'max'},Registry(),query_fields=[f])
-        self.assertEqual(p['pivotAssignments'][0]['aggregationType'],'max')
+        self.assertEqual(p['pivotAssignments'][0]['aggregationType'],'maximum')
     def test_query_card_uses_supplied_current_catalog_not_label_guess(self):
         m,s=example();f={'id':'Qcurrent[result-key]','sourceId':'Qcurrent[result-key]','queryId':'Qcurrent','tableName':'Current Result',
             'columnName':'Result','columnType':'Column','dataType':'Double','sourceType':'InfoBridge','measureGuid':'123'}

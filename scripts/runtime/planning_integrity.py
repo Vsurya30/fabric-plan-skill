@@ -9,6 +9,7 @@ import copy,json,math,re
 from decimal import Decimal
 from pathlib import Path
 from .codec import load,unpack
+from .identity import AGGREGATION_ALIASES
 from .paths import ASSETS
 
 DEFAULTS=load(ASSETS/'fixtures/matrix-global-defaults.json')
@@ -139,6 +140,9 @@ def _names(properties,repair,model=None):
             # source IDs can represent a different layer; do not rewrite them.
             if 'customName' in x:change(x,'customName',col,path)
             if x.get('isRenamed'):change(x,'isRenamed',False,path)
+        for i,a in enumerate(x.get('pivotAssignments') or []):
+            if isinstance(a,dict) and isinstance(a.get('aggregationType'),str) and a['aggregationType'].lower() in AGGREGATION_ALIASES:
+                change(a,'aggregationType',AGGREGATION_ALIASES[a['aggregationType'].lower()],path+'/pivotAssignments/'+str(i))
         for k in ('rowDimensions','columnDimensions'):
             for i,d in enumerate(x.get(k,[])):
                 key=d.get('externalKey')

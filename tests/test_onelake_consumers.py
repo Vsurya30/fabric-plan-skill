@@ -16,11 +16,11 @@ class OneLakeConsumers(unittest.TestCase):
         for value in ('',False,'Qfake',3.5):
             q={**self.query(),'sqlPk':value}
             with self.assertRaises(ValueError):binding_query_id(q)
-    def test_query_output_aggregation_uses_public_enum_names(self):
+    def test_query_output_aggregation_uses_live_product_names(self):
         q=self.query();f=numeric_output_fields(q)[0]
-        a=value_assignment({'fields':[]},f['id'],Registry(),query_fields=[f],aggregation='maximum')
-        self.assertEqual(a['aggregationType'],'max')
-        self.assertEqual(a['measureGuid'],str(xxh3('MAX__'+f['id'])))
+        a=value_assignment({'fields':[]},f['id'],Registry(),query_fields=[f],aggregation='max')
+        self.assertEqual(a['aggregationType'],'maximum')
+        self.assertEqual(a['measureGuid'],str(xxh3('MAXIMUM__'+f['id'])))
     def test_current_output_identity_required_and_empty_selection_respected(self):
         q=self.query();f=numeric_output_fields(q)[0];a=value_assignment({'fields':[]},f['id'],Registry(),query_fields=[f])
         self.assertEqual(assert_resolved(a,q)['binding'],'matched-current-query-output')
