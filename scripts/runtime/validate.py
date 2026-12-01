@@ -354,6 +354,10 @@ def public_schema_view(path,obj):
         def normalize_input_policy(item):
             nonlocal normalized
             if isinstance(item,dict):
+                if item.get('data_type')=='Boolean' and 'measure_type' in item:
+                    item['data_type']='Text';normalized=True
+                if isinstance(item.get('VisualColumn'),dict) and set(item['VisualColumn'])=={'Formula'} and isinstance(item['VisualColumn']['Formula'],dict):
+                    item['Formula']=item.pop('VisualColumn')['Formula'];normalized=True
                 policy=item.get('allow_input')
                 if policy=='Edit' or (isinstance(policy,dict) and set(policy)=={'BasedOnFormula'} and
                                      isinstance(policy['BasedOnFormula'],str) and policy['BasedOnFormula']):
@@ -364,6 +368,22 @@ def public_schema_view(path,obj):
                     tagged=item.get(key)
                     if isinstance(tagged,dict) and set(tagged)=={'Static'} and isinstance(tagged['Static'],(int,float)) and not isinstance(tagged['Static'],bool):
                         item[key]=tagged['Static'];normalized=True
+                col_type=item.get('column_type')
+                if isinstance(col_type,dict) and len(col_type)==1:
+                    kind,meta=next(iter(col_type.items()))
+                    if isinstance(meta,dict):
+                        if kind=='LongText':
+                            col_type.clear();col_type['ShortText']=meta;kind='ShortText';normalized=True
+                        if kind=='ShortText':
+                            if meta.get('prevent_null') is None and 'prevent_null' in meta:
+                                meta.pop('prevent_null');normalized=True
+                            fv=meta.get('field_validation')
+                            if fv in ('Numeric','NonNumeric','AlphaNumeric','Email','Url') or (isinstance(fv,dict) and set(fv)=={'Custom'} and isinstance(fv['Custom'],str)):
+                                meta['field_validation']='AnyValue';normalized=True
+                            if meta.get('roll_up_delimiter') in (',','|'):
+                                meta.pop('roll_up_delimiter');normalized=True
+                        elif kind in ('MultiSelect','Person','Checkbox','Simulation'):
+                            col_type.clear();col_type['SingleSelect']=meta;normalized=True
                 for child in item.values():normalize_input_policy(child)
             elif isinstance(item,list):
                 for child in item:normalize_input_policy(child)
