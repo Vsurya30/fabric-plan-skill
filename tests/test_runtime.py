@@ -164,7 +164,7 @@ class ConstructionTests(unittest.TestCase):
             return {path:{'$schema':schema('Planning/DataInput'),'columns':[entry]}}
         valid=[
             input_create('1','Short','ShortText',{},'c1'),
-            input_create('2','Email','ShortText',{'field_validation':'Email','roll_up_delimiter':','},'c2'),
+            input_create('2','Email','ShortText',{'field_validation':'Email','roll_up_delimiter':',','prevent_null':True},'c2'),
             input_create('3','Custom','ShortText',{'field_validation':{'Custom':'^[A-Z]+$'}},'c3'),
             input_create('4','Comment','LongText',{},'c4',visual_column=True),
             input_create('5','Multi','MultiSelect',{},'c5'),
