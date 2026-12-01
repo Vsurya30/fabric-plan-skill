@@ -77,7 +77,7 @@ python scripts/plan.py api list --config destination.json --run run --label plan
 When a Plan is created or changed, point the user at it with the item URL
 `<fabric-host>/groups/<workspaceId>/plans/<planId>`. The last segment is the Plan item ID
 from the create receipt or `api get`; the host is whatever the environment's own host is,
-so a daily or test ring keeps its own host name and the path does not change.
+so each environment keeps its own host name and the path does not change.
 `?experience=power-bi` is an optional query on the environment's host, never part of the
 path.
 
