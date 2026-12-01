@@ -13,6 +13,7 @@ operation poll and result read carries `x-ms-fabric-skill: fabric-plan-skill`.
 - [Operations and access](#operations-and-access)
 - [Getting a token](#getting-a-token)
 - [Listing and reading](#listing-and-reading)
+- [Plan browser URL](#plan-browser-url)
 - [Preconditions and request content](#preconditions-and-request-content)
 - [Responses and errors](#responses-and-errors)
 - [How the bundled transport behaves](#how-the-bundled-transport-behaves)
@@ -70,6 +71,19 @@ deleting a Plan are plan-cli's operations; this skill does not send them.
 ```sh
 python scripts/plan.py api list --config destination.json --run run --label plans
 ```
+
+## Plan browser URL
+
+When a Plan is created or changed, point the user at it with the item URL
+`<fabric-host>/groups/<workspaceId>/plans/<planId>`. The last segment is the Plan item ID
+from the create receipt or `api get`; the host is whatever the environment's own host is,
+so each environment keeps its own host name and the path does not change.
+`?experience=power-bi` is an optional query on the environment's host, never part of the
+path.
+
+A workload surface path is not an item URL. `/groups/<workspaceId>/workloads/PowerTable/plan/<planId>`
+names the PowerTable workload rather than the Plan item, so never report one of those as
+where a Plan lives, and never build a URL from a workload or entity route.
 
 ## Preconditions and request content
 

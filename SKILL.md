@@ -19,7 +19,7 @@ A live command reads its token from the environment variable named by the destin
 - Use only documented public Fabric APIs and send the required telemetry header on every request, poll and retry.
 - Build and validate a local candidate before any workspace write; require explicit write authorization for the named destination.
 - Patch extensions and repairs from a fresh, complete export, preserve unrelated bytes and identities, and stop on baseline drift.
-- Report locally built, locally validated, persisted and interactively verified outcomes separately.
+- Report locally built, locally validated, persisted and interactively verified outcomes separately. Name a Plan by its item URL `groups/<workspaceId>/plans/<planId>`, never a workload path.
 
 ### PREFER
 - Resolve current model and destination metadata instead of inferring fields, grain or native identities.
