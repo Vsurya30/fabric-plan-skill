@@ -276,6 +276,49 @@ class CliWriteGuardTests(unittest.TestCase):
         self.assertEqual(self.run_api("create", {"name": "Plan"}, pack(built()["raw"])),
                          "Set authorizedMutation only from current user-authorized scope")
 
+    def test_write_actions_refuse_schema_conflicts_and_gaps_before_transport(self):
+        for action in ("create", "update"):
+            for kind in ("conflict", "gap"):
+                raw = built()["raw"]
+                if kind == "conflict":
+                    raw["definition.json"]["sheets"][0]["workloadItemEntityVisuals"][0]["visualType"] = "UNKNOWN_VISUAL"
+                else:
+                    raw["planProperties.json"]["$schema"] = "https://example.invalid/unbundled-schema.json"
+                with self.subTest(action=action, kind=kind):
+                    message = self.run_api(action, {
+                        "authorizedMutation": True, "baselineSha256": "reviewed", "name": "Plan",
+                    }, pack(raw))
+                    self.assertIn("PUBLIC_SCHEMA_VALIDATION", message)
+                    self.assertIn("enum mismatch" if kind == "conflict" else "Schema not bundled", message)
+
+    def test_write_actions_allow_reviewed_extensions_and_preserve_uncovered_parts(self):
+        import plan
+        raw = built()["raw"]
+        raw["retained-extension.json"] = {"unrecognized": {"keep": True}}
+        payload = pack(raw)
+        for action in ("create", "update"):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                save(root / "destination.json", {
+                    "apiBase": "https://api.fabric.microsoft.com/v1",
+                    "tokenEnvironment": "TEST_TOKEN", "workspaceId": "w", "planId": "p",
+                    "name": "Plan", "authorizedMutation": True, "baselineSha256": "reviewed",
+                })
+                save(root / "payload.json", payload)
+                argv = [
+                    "scripts/plan.py", "api", action, "--config", str(root / "destination.json"),
+                    "--payload", str(root / "payload.json"), "--run", str(root / "run"), "--label", action,
+                ]
+                with patch.object(sys, "argv", argv), \
+                        patch("runtime.transport.Client") as client, \
+                        patch("runtime.transport.plan_operation",
+                              return_value={"status": 200, "body": {"id": "p"}}) as operation:
+                    plan.main()
+                operation.assert_called_once_with(
+                    client.return_value, "w", action, "p", payload, "Plan",
+                    label=action, baseline_hash="reviewed",
+                )
+
     def test_update_still_requires_fresh_baseline_hash(self):
         self.assertEqual(self.run_api("update", {
             "planId": "p", "authorizedMutation": True,

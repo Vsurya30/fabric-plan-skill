@@ -15,4 +15,4 @@ relative_files = True
 precision = 1
 show_missing = True
 # Keep measured percentages in CI output; this file owns only the branch-aware ratchet.
-fail_under = 85
+fail_under = 90

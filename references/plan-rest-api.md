@@ -99,6 +99,10 @@ where a Plan lives, and never build a URL from a workload or entity route.
   documented value.
 - An update replaces the whole definition. Send every retained part, not only
   the changed ones.
+- Direct `api create` and `api update` check structural invariants and public
+  schema acceptance before constructing the client. Schema conflicts and gaps
+  stop submission; reviewed native extensions and uncovered retained parts keep
+  their existing validation treatment.
 
 ## Responses and errors
 

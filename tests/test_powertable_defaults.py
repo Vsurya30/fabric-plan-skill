@@ -206,6 +206,95 @@ class FormsAndAutomations(unittest.TestCase):
             add_features(again,sheet_guid=ids['sheetGuid'],forms=[{'title':'new EMPLOYEE','fields':fields}])
         self.assertEqual(validate_plan(unpack(again))['sheets'],2)
 
+    def test_nested_automation_conditions_preserve_logic_and_values(self):
+        conditions={'combinator':'or','not':True,'rules':[
+            {'field':'Code','operator':'isOneof','value':['A','B']},
+            {'combinator':'and','rules':[
+                {'field':'Salary','operator':'greaterThan','value':100},
+                {'field':'Department','operator':'empty'}]}]}
+        before=copy.deepcopy(conditions)
+        record=automation_record('Conditional notice',ROW_CREATED,[mail()],self.columns,conditions=conditions)
+        saved=record['config']['trigger']['triggerConfig']['conditions']
+        self.assertEqual((saved['combinator'],saved['not']),('or',True))
+        self.assertEqual(saved['rules'][0]['value'],['A','B'])
+        nested=saved['rules'][1]
+        self.assertEqual(nested['combinator'],'and')
+        self.assertEqual([(r['field'],r['fieldDataType'],r['value']) for r in nested['rules']],
+                         [('Salary','number',100),('Department','string',None)])
+        saved['rules'][0]['value'].append('C')
+        self.assertEqual(conditions,before)
+
+    def test_automation_refuses_invalid_or_unresolved_conditions(self):
+        valid={'field':'Code','operator':'equals','value':'A'}
+        cases=[
+            ([],'Condition group needs combinator'),
+            ({'combinator':'xor','rules':[valid]},'Condition group needs combinator'),
+            ({'combinator':'and','rules':[]},'at least one rule'),
+            ({'combinator':'and','rules':[valid],'not':'true'},'not must be Boolean'),
+            ({'combinator':'and','rules':['Code']},'Condition rule needs'),
+            ({'combinator':'and','rules':[{'field':'Missing','operator':'empty'}]},'column not configured'),
+            ({'combinator':'and','rules':[{**valid,'operator':'execute'}]},'Unsupported condition operator'),
+            ({'combinator':'and','rules':[{'field':'Code','operator':'equals'}]},'Condition value required'),
+        ]
+        nested={'combinator':'and','rules':[valid]}
+        for _ in range(4):nested={'combinator':'and','rules':[nested]}
+        cases.append((nested,'three nested levels'))
+        for conditions,message in cases:
+            with self.subTest(conditions=conditions),self.assertRaisesRegex(ValueError,message):
+                automation_record('Invalid condition',ROW_CREATED,[mail()],self.columns,
+                                  conditions=conditions)
+
+    def test_automation_actions_preserve_explicit_destinations_and_recipient_metadata(self):
+        channel={'webhookUrl':'https://example.invalid/hook','channelName':'Hiring',
+                 'teamName':'HR','teamId':'team','channelId':'channel'}
+        fields={'EmployeeCode':'{{trigger.record.Code}}'}
+        selection={'combinator':'and','rules':[{'field':'EmployeeCode','operator':'equals','value':'A'}]}
+        actions=[
+            {'type':'MS_TEAMS','config':{'message':'New hire','channelDetails':[channel]}},
+            {'type':'CREATE_RECORD','config':{'connectionId':'connection','schema':'dbo','table':'Audit',
+                                             'fields':fields,'uniqueColumn':'EmployeeCode'}},
+            {'type':'UPDATE_RECORD','config':{'connectionId':'connection','schema':'dbo','table':'Audit',
+                                             'fields':fields,'conditions':selection}},
+            {'type':'SEND_MAIL','config':{'subject':'Hire','body':'Review',
+                'to':[{'email':'hr@example.com','name':'HR'}],'cc':['manager@example.com'],'bcc':[]}},
+        ]
+        before=copy.deepcopy(actions)
+        record=automation_record('Explicit destinations',ROW_CREATED,actions,self.columns)
+        config=record['config'];group=config['groups'][config['entryGroupId']]
+        saved=list(group['actions'].values())
+        self.assertEqual([a['actionType'] for a in saved],['7','1','2','5'])
+        self.assertEqual(saved[0]['config']['teams'],actions[0]['config'])
+        self.assertEqual(saved[1]['config']['createRecord'],actions[1]['config'])
+        self.assertEqual(saved[2]['config']['updateRecord'],actions[2]['config'])
+        self.assertEqual(saved[3]['config']['sendEmail']['to'],[{'email':'hr@example.com','name':'HR'}])
+        self.assertEqual(saved[3]['config']['sendEmail']['cc'],['manager@example.com'])
+        self.assertEqual(saved[3]['config']['sendEmail']['bcc'],[])
+        saved[0]['config']['teams']['channelDetails'][0]['channelName']='Changed'
+        saved[1]['config']['createRecord']['fields']['EmployeeCode']='Changed'
+        saved[2]['config']['updateRecord']['conditions']['rules'][0]['value']='Changed'
+        self.assertEqual(actions,before)
+
+    def test_automation_refuses_incomplete_or_unsafe_action_destinations(self):
+        destination={'connectionId':'connection','schema':'dbo','table':'Audit','fields':{'Code':'A'}}
+        channel={'webhookUrl':'http://example.invalid/hook','channelName':'Hiring',
+                 'teamName':'HR','teamId':'team','channelId':'channel'}
+        cases=[
+            ('SEND_MAIL',None,'config must be an object'),
+            ('SEND_MAIL',{'subject':'Hire','body':'Review','to':[]},'to recipients required'),
+            ('SEND_MAIL',{'subject':'Hire','body':'Review','to':[{'email':'hr@example.com','role':'admin'}]},
+             'recipient supports email and name'),
+            ('MS_TEAMS',{'message':'Hire','channelDetails':[]},'needs channelDetails'),
+            ('MS_TEAMS',{'message':'Hire','channelDetails':[{}]},'Teams channel needs'),
+            ('MS_TEAMS',{'message':'Hire','channelDetails':[channel]},'must use https'),
+            ('CREATE_RECORD',{'table':'Audit'},'needs connectionId'),
+            ('CREATE_RECORD',{**destination,'connectionId':True},'connectionId required'),
+            ('CREATE_RECORD',{**destination,'fields':{}},'fields must map'),
+            ('UPDATE_RECORD',destination,'conditions group selecting the target rows'),
+        ]
+        for kind,config,message in cases:
+            with self.subTest(kind=kind,config=config),self.assertRaisesRegex(ValueError,message):
+                automation_record('Invalid destination',ROW_CREATED,[{'type':kind,'config':config}],self.columns)
+
     def test_form_warns_when_rows_cannot_be_added(self):
         model=load(ROOT/'assets/fixtures/model.json');spec=load(ROOT/'assets/fixtures/capacity-spec.json')
         sheet,new,ids=table_from_request(request(allow_add=False))
