@@ -19,12 +19,12 @@ class ConsumerRepairTests(unittest.TestCase):
   a=resolve_assignment(self.assignment,self.query,expected_output_id=f['outputId'])
   self.assertEqual(a['bucketId'],'AC');self.assertEqual(assert_resolved(a,self.query)['queryStatus'],400)
   self.assertEqual(assert_resolved(a,self.query)['dataPropagation'],'not-tested')
- def test_alias_aggregation_resolves_to_the_public_enum_name(self):
-  a=copy.deepcopy(self.assignment);a['aggregationType']='maximum'
+ def test_alias_aggregation_resolves_to_the_live_product_name(self):
+  a=copy.deepcopy(self.assignment);a['aggregationType']='max'
   f=output_catalog(self.query)[0]
   resolved=resolve_assignment(a,self.query,expected_output_id=f['outputId'])
-  self.assertEqual(resolved['aggregationType'],'max')
-  self.assertEqual(resolved['measureGuid'],str(xxh3('MAX__'+f['id'])))
+  self.assertEqual(resolved['aggregationType'],'maximum')
+  self.assertEqual(resolved['measureGuid'],str(xxh3('MAXIMUM__'+f['id'])))
  def test_query_owner_and_name_not_substitutable(self):
   a=copy.deepcopy(self.assignment);a['queryId']='8'
   with self.assertRaises(ValueError):resolve_assignment(a,self.query,expected_output_id='18446744073709551614')

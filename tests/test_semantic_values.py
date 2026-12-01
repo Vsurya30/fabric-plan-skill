@@ -129,43 +129,50 @@ class SemanticValueTests(unittest.TestCase):
         self.assertEqual(a['Facts[Amount]']['aggregationType'],'sum')
         self.assertNotIn('aggregationType',a['Metrics[Baseline]'])
         self.assertEqual(a['Metrics[Baseline]']['columnType'],'Measure')
-        p=column_chart(m,{'category':'Area[Name]','field':'Facts[Amount]','comparisonField':'Facts[Rate]','comparisonAggregation':'maximum','label':'Selected comparison'},Registry())
-        self.assertEqual(next(a for a in p['pivotAssignments'] if a['id']=='Facts[Rate]')['aggregationType'],'max')
+        p=column_chart(m,{'category':'Area[Name]','field':'Facts[Amount]','comparisonField':'Facts[Rate]','comparisonAggregation':'max','label':'Selected comparison'},Registry())
+        self.assertEqual(next(a for a in p['pivotAssignments'] if a['id']=='Facts[Rate]')['aggregationType'],'maximum')
 
     def test_column_chart_category_uses_the_axis_bucket(self):
         m,_=model_spec()
         p=column_chart(m,{'category':'Area[Name]','field':'Facts[Amount]','label':'Amount by area'},Registry())
         self.assertEqual(next(a for a in p['pivotAssignments'] if a['id']=='Area[Name]')['bucketId'],'axis')
 
-    def test_non_sum_aggregations_use_public_names_and_prefixes(self):
+    def test_non_sum_aggregations_use_product_names_and_prefixes(self):
         m,_=model_spec()
-        for alias,name in (('avg','average'),('minimum','min'),('maximum','max'),('min','min'),('sum','sum')):
+        for alias,name in (('avg','average'),('min','minimum'),('max','maximum'),('minimum','minimum'),('sum','sum')):
             with self.subTest(alias=alias):
                 registry=Registry();a=semantic_value(m,'Facts[Amount]',registry,aggregation=alias)
                 self.assertEqual(a['aggregationType'],name)
                 self.assertEqual(a['measureGuid'],str(xxh3(name.upper()+'__Facts[Amount]')))
 
-    def test_source_aggregation_vocabulary_is_the_bundled_public_enum(self):
+    def test_source_aggregation_vocabulary_maps_to_historical_public_schema_enum(self):
         from runtime.construct import schema
         from runtime.identity import SOURCE_AGGREGATIONS
-        from runtime.validate import Schemas
+        from runtime.validate import Schemas, require_public_schema_acceptance
         doc=Schemas().docs[schema('Planning/Properties')]
         enum=doc['definitions']['PivotAssignment']['properties']['aggregationType']['enum']
-        self.assertEqual(SOURCE_AGGREGATIONS,set(enum))
+        self.assertEqual({'sum','average','min','max','count'},set(enum))
+        self.assertEqual(SOURCE_AGGREGATIONS,{'sum','average','minimum','maximum','count'})
+        m,s=model_spec()
+        s['sheets'][0]['measures'][0]['sourceAggregation']='maximum'
+        s['sheets'][0]['measures'][1]['sourceAggregation']='minimum'
+        built=build_application(m,s)
+        rows=[r for r in require_public_schema_acceptance(built['raw']) if r['path'].endswith('/properties.json')]
+        self.assertTrue(any(r['status']=='passed-native-extension' and 'minimum/maximum' in r.get('reason','') for r in rows))
 
-    def test_validate_plan_rejects_an_aggregation_outside_the_public_enum(self):
+    def test_validate_plan_rejects_an_aggregation_outside_the_live_product_set(self):
         m,s=model_spec()
         result=build_application(m,s)
         key=next(k for k in result['raw'] if k.endswith('/properties.json')
                  and 'manage_measures' in result['raw'][k]['properties'].get('visualState',{}))
         amount=next(x for x in result['raw'][key]['properties']['pivotAssignments'] if x['id']=='Facts[Amount]')
         self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
-        amount['aggregationType']='maximum'
+        amount['aggregationType']='max'
         with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
-        amount['aggregationType']='sum'
+        amount['aggregationType']='maximum'
         self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
 
-    def test_validate_plan_rejects_a_nested_filter_aggregation_outside_the_enum(self):
+    def test_validate_plan_rejects_a_nested_filter_aggregation_outside_the_live_set(self):
         m,s=model_spec()
         result=build_application(m,s)
         nested=[a for o in result['raw'].values() if isinstance(o.get('properties'),dict)
@@ -173,10 +180,40 @@ class SemanticValueTests(unittest.TestCase):
                 for a in (reg.get('pivotAssignments') or []) if a.get('aggregationType')=='sum']
         self.assertTrue(nested,'Filter cards must carry their field assignment')
         assignment=nested[0]
-        assignment['aggregationType']='maximum'
-        with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
         assignment['aggregationType']='max'
+        with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
+        assignment['aggregationType']='maximum'
         self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
+
+    def test_brownfield_repair_folds_legacy_aggregation_aliases_preserving_measure_ids(self):
+        from runtime.planning_integrity import check_properties, repair_properties
+        m,s=model_spec()
+        result=build_application(m,s)
+        raw=copy.deepcopy(result['raw'])
+        key=next(k for k in raw if k.endswith('/properties.json')
+                 and 'manage_measures' in raw[k]['properties'].get('visualState',{}))
+        props=raw[key]['properties']
+        amount=next(x for x in props['pivotAssignments'] if x['id']=='Facts[Amount]')
+        rate=next(x for x in props['pivotAssignments'] if x['id']=='Facts[Rate]')
+        before_ids=(amount['measureGuid'],rate['measureGuid'])
+        before_measures=copy.deepcopy(props['visualState']['manage_measures'])
+        amount['aggregationType']='max'
+        rate['aggregationType']='min'
+        nested=next(a for reg in (props.get('superFilterAssignments') or [])
+                    for a in (reg.get('pivotAssignments') or []) if a.get('aggregationType')=='sum')
+        nested['aggregationType']='max'
+        with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(raw)
+        with self.assertRaisesRegex(ValueError,'repair-planning-properties'):check_properties(props)
+        repaired=repair_properties(props)
+        raw[key]['properties']=repaired['properties']
+        rprops=raw[key]['properties']
+        ramount=next(x for x in rprops['pivotAssignments'] if x['id']=='Facts[Amount]')
+        rrate=next(x for x in rprops['pivotAssignments'] if x['id']=='Facts[Rate]')
+        self.assertEqual((ramount['aggregationType'],rrate['aggregationType']),('maximum','minimum'))
+        self.assertEqual((ramount['measureGuid'],rrate['measureGuid']),before_ids)
+        self.assertEqual(rprops['visualState']['manage_measures'],before_measures)
+        self.assertEqual(validate_plan(raw)['status'],'passed-structural-invariants')
+        self.assertEqual(repair_properties(rprops)['changes'],[])
 
     def test_grouping_and_dax_are_not_reaggregated(self):
         m,_=model_spec();a=field(m,'Area[Code]','rows',0)

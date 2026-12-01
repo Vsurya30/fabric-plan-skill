@@ -254,13 +254,13 @@ def validate_plan(raw):
             found=folded.get((p+'properties.json').casefold())
             if found: p=found[:len(found)-len('properties.json')]
             if p+'properties.json' not in raw: raise ValueError('Missing visual properties')
-            # The bundled Planning/Properties schema declares aggregationType on PivotAssignment,
-            # which a filter card nests inside superFilterAssignments. An alias outside the enum
-            # cannot be reconciled with the measure identity its name hashed.
+            # Live Planning/Properties PivotAssignment uses sum/average/minimum/maximum/count
+            # (including filter-card copies nested under superFilterAssignments). Rejecting aliases
+            # outside that set avoids unparseable values and unreconcilable measure identities.
             vprops=(raw[p+'properties.json'].get('properties') or {})
             for a in [*(vprops.get('pivotAssignments') or []),
                       *(x for reg in (vprops.get('superFilterAssignments') or []) for x in (reg.get('pivotAssignments') or []))]:
-                if a.get('aggregationType') is not None and a['aggregationType'] not in SOURCE_AGGREGATIONS: raise ValueError('aggregationType is outside the public enum: '+str(a['aggregationType']))
+                if a.get('aggregationType') is not None and a['aggregationType'] not in SOURCE_AGGREGATIONS: raise ValueError('aggregationType is outside the live product set: '+str(a['aggregationType']))
             if v['visualType']=='PLANNING':
                 for companion in (p+'dataInput.json',base+'commentSettings.json'):
                     if companion not in raw: raise ValueError('Missing Planning companion '+companion)
@@ -349,6 +349,16 @@ def public_schema_view(path,obj):
         # Exports carry the theme id and the per-sheet applied-theme map; import rewires its keys.
         value['properties']['theme']={k:v for k,v in theme.items() if k not in ('id','appliedThemes')}
         extensions.append('Native theme members id and appliedThemes extend the historical public theme object')
+    if path.endswith('/properties.json') and isinstance(value.get('properties'),dict):
+        # Live JetStream/XmlaClient require minimum/maximum on PivotAssignment; the pinned historical
+        # Planning/Properties schema enumerates min/max.
+        normalized=False
+        vprops=value['properties']
+        for a in [*(vprops.get('pivotAssignments') or []),
+                  *(x for reg in (vprops.get('superFilterAssignments') or []) for x in (reg.get('pivotAssignments') or []))]:
+            if isinstance(a,dict) and a.get('aggregationType') in ('minimum','maximum'):
+                a['aggregationType']='min' if a['aggregationType']=='minimum' else 'max';normalized=True
+        if normalized:extensions.append('Native minimum/maximum aggregationType replaces the historical min/max public schema enum')
     if path.endswith('/dataInput.json'):
         normalized=False
         def normalize_input_policy(item):

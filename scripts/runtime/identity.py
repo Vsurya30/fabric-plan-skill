@@ -87,13 +87,14 @@ def native_id(value):
     if not isinstance(value,str) or not re.fullmatch(r'0|[1-9][0-9]*',value) or int(value)>MASK:
         raise ValueError('Native Id must be a decimal u64 string')
     return value
-# The published source-aggregation vocabulary, exactly the names the bundled Planning/Properties
-# schema enumerates on PivotAssignment. Aliases fold toward these names, never away. The PascalCase
-# grid-total sets in runtime.pivots and runtime.planning_features are a different domain.
-SOURCE_AGGREGATIONS={'sum','average','min','max','count'}
-AGGREGATION_ALIASES={'avg':'average','minimum':'min','maximum':'max'}
+# The live product source-aggregation vocabulary (JetStream, EPMBackend and XmlaClient).
+# Aliases fold toward these names, never away. The bundled Planning/Properties schema still
+# enumerates min/max; validate.public_schema_view normalizes minimum/maximum for that historical
+# schema check. The PascalCase grid-total sets in runtime.pivots and runtime.planning_features are a different domain.
+SOURCE_AGGREGATIONS={'sum','average','minimum','maximum','count'}
+AGGREGATION_ALIASES={'avg':'average','min':'minimum','max':'maximum'}
 def product_aggregation(value):
-    """The published aggregation name for an alias: avg becomes average, maximum becomes max."""
+    """The live product aggregation name for an alias: avg becomes average, max becomes maximum."""
     return AGGREGATION_ALIASES.get(value,value) if isinstance(value,str) else value
 def new_native_id(taken):
     """A random nonzero decimal u64 string that is not in ``taken``."""

@@ -34,10 +34,12 @@ Keep the physical field identity and use the Planning `ameasure` bucket. For exa
 This is a contract excerpt, not a full assignment. Use
 `runtime.semantic_values.semantic_value` for complete catalog-based bindings.
 Supported numeric types are Int64, Double and Decimal. Current source aggregations
-are sum, average, min, max and count; the input aliases `avg`, `minimum` and
-`maximum` fold toward those enumerated names, and both the persisted
-`aggregationType` and the identity prefix carry the name the schema publishes
-(`MAX__Facts[Amount]`, not `MAXIMUM__Facts[Amount]`). Honor explicit source
+are sum, average, minimum, maximum and count; the input aliases `avg`, `min` and
+`max` fold toward those live product names, and both the persisted
+`aggregationType` and the identity prefix carry the live name
+(`MAXIMUM__Facts[Amount]`, not `MAX__Facts[Amount]`). The pinned historical
+`Planning/Properties` schema still enumerates `min`/`max`, so `public_schema_view`
+normalizes `minimum`/`maximum` only during schema checks. Honor explicit source
 aggregation choices. DAX measures retain `columnType: "Measure"` and do not
 receive an implicit-column aggregation.
 
@@ -75,6 +77,9 @@ existing report, resolve and retain the current registered `measureGuid`.
 The observed UI changes `aggregationType` while retaining an existing identity
 and formula references. Never rehash a persisted ID because its current
 aggregation differs from the hash prefix that originally created it.
+For brownfield Plans saved with legacy `min`, `max` or `avg` aliases,
+`repair-planning-properties` converts `aggregationType` to `minimum`, `maximum`
+or `average` while keeping the existing `measureGuid` and formula references intact.
 `registered_measure` preserves that current identity when reusing a Native
 column in another visual. From Sheets and InfoBridge keep their own contracts;
 this default does not reclassify their origins as Power BI.

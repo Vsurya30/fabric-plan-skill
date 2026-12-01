@@ -91,8 +91,8 @@ class PlanningLineageTests(unittest.TestCase):
     def test_consumer_aggregation_keeps_public_and_native_forms(self):
         f={'id':'77[12]','queryId':'77','columnName':'Revenue','tableName':'Plan','columnType':'Column',
            'dataType':'Double','sourceType':'InfoBridge'}
-        out=bridge_consumer(f,'v','15000000000000000001','Review Revenue',aggregation='maximum')
-        self.assertEqual(out['assignment']['aggregationType'],'max')
+        out=bridge_consumer(f,'v','15000000000000000001','Review Revenue',aggregation='max')
+        self.assertEqual(out['assignment']['aggregationType'],'maximum')
         self.assertEqual(out['measureAggregation']['15000000000000000001'],{'row':'Max','column':'Max'})
     def test_query_sort_uses_output_caption_not_opaque_id(self):
         f=resolve_planning_output(**load(EXAMPLE/'resolve-output.request.json'))
