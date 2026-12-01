@@ -152,6 +152,54 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual(conflicts[0]['path'],'definition.json')
         with self.assertRaisesRegex(ValueError,'PUBLIC_SCHEMA_VALIDATION'):
             require_public_schema_acceptance(application['raw'])
+
+    def test_native_data_input_column_types_and_visual_column_formulas_are_accepted(self):
+        from runtime.construct import schema
+        from runtime.input_factories import formula_create, input_create
+        path='sheets/s/visuals/v/dataInput.json'
+        def wrap(col):
+            entry=copy.deepcopy(col)
+            entry['visualId']='00000000-0000-4000-8000-000000000001'
+            entry['dataInputType']=entry.pop('columnType')
+            return {path:{'$schema':schema('Planning/DataInput'),'columns':[entry]}}
+        valid=[
+            input_create('1','Short','ShortText',{},'c1'),
+            input_create('2','Email','ShortText',{'field_validation':'Email','roll_up_delimiter':','},'c2'),
+            input_create('3','Custom','ShortText',{'field_validation':{'Custom':'^[A-Z]+$'}},'c3'),
+            input_create('4','Comment','LongText',{},'c4',visual_column=True),
+            input_create('5','Multi','MultiSelect',{},'c5'),
+            input_create('6','Owner','Person',{},'c6'),
+            input_create('7','Approved','Checkbox',{},'c7'),
+            input_create('8','Sim','Simulation',{'source_measure_id':'base','simulation_slider':True,
+                'simulation_range':100,'distribute_parent_value_to_children':True,
+                'simulation_value_align':'left','variance_formatting_style':'default'},'c8',measures={'base':'1'}),
+            formula_create('9','QtD','${base} * 2',{'base':'1'},visual_column=True),
+            formula_create('10','Flag','${base} > 0',{'base':'1'},visual_column=False,data_type='Boolean'),
+        ]
+        for col in valid:
+            with self.subTest(name=col['name']):
+                row,=require_public_schema_acceptance(wrap(col))
+                self.assertEqual(row['status'],'passed-native-extension')
+        # Fail-closed: malformed LongText, unknown column_type, non-dict metadata, and bad VisualColumn.Formula stay schema-conflicts.
+        bad_long=wrap(input_create('4','BadLong','LongText',{},'c4',visual_column=True))
+        bad_long[path]['columns'][0]['columnMeta']['measure_type']['VisualColumn']['DataInput']['column_type']['LongText']['extra']=1
+        bad_fv=wrap(input_create('4','BadFV','LongText',{},'c4',visual_column=True))
+        bad_fv[path]['columns'][0]['columnMeta']['measure_type']['VisualColumn']['DataInput']['column_type']['LongText']['field_validation']='NotAValidator'
+        bad_delim=wrap(input_create('4','BadDelim','LongText',{},'c4',visual_column=True))
+        bad_delim[path]['columns'][0]['columnMeta']['measure_type']['VisualColumn']['DataInput']['column_type']['LongText']['roll_up_delimiter']=';'
+        bad_meta=wrap(input_create('4','BadMeta','LongText',{},'c4',visual_column=True))
+        bad_meta[path]['columns'][0]['columnMeta']['measure_type']['VisualColumn']['DataInput']['column_type']['LongText']='not-a-dict'
+        bad_kind=wrap(input_create('4','BadKind','LongText',{},'c4',visual_column=True))
+        bad_kind[path]['columns'][0]['columnMeta']['measure_type']['VisualColumn']['DataInput']['column_type']={'InventedType':{}}
+        bad_vc_formula=wrap(formula_create('9','BadVC','${base} * 2',{'base':'1'},visual_column=True))
+        bad_vc_formula[path]['columns'][0]['columnMeta']['measure_type']['VisualColumn']['Formula']={'wrong':1}
+        for label,raw in (('extra-field',bad_long),('bad-validation',bad_fv),('bad-delimiter',bad_delim),
+                          ('non-dict-meta',bad_meta),('unknown-kind',bad_kind),('bad-vc-formula',bad_vc_formula)):
+            with self.subTest(bad=label):
+                row,=schema_report(raw)
+                self.assertEqual(row['status'],'schema-conflict')
+                with self.assertRaisesRegex(ValueError,'PUBLIC_SCHEMA_VALIDATION'):
+                    require_public_schema_acceptance(raw)
     def test_row_height_uses_native_owner(self):
         b=built(); k=next(k for k in b['raw'] if k.endswith('properties.json') and '/visuals/' in k)
         vs=b['raw'][k]['properties']['visualState']; self.assertNotIn('rowHeight',vs['globalStyles']); self.assertEqual(vs['row_height_config']['default_row_height'],26)
