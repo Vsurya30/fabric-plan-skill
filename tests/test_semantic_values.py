@@ -129,21 +129,54 @@ class SemanticValueTests(unittest.TestCase):
         self.assertEqual(a['Facts[Amount]']['aggregationType'],'sum')
         self.assertNotIn('aggregationType',a['Metrics[Baseline]'])
         self.assertEqual(a['Metrics[Baseline]']['columnType'],'Measure')
-        p=column_chart(m,{'category':'Area[Name]','field':'Facts[Amount]','comparisonField':'Facts[Rate]','comparisonAggregation':'max','label':'Selected comparison'},Registry())
-        self.assertEqual(next(a for a in p['pivotAssignments'] if a['id']=='Facts[Rate]')['aggregationType'],'maximum')
+        p=column_chart(m,{'category':'Area[Name]','field':'Facts[Amount]','comparisonField':'Facts[Rate]','comparisonAggregation':'maximum','label':'Selected comparison'},Registry())
+        self.assertEqual(next(a for a in p['pivotAssignments'] if a['id']=='Facts[Rate]')['aggregationType'],'max')
 
     def test_column_chart_category_uses_the_axis_bucket(self):
         m,_=model_spec()
         p=column_chart(m,{'category':'Area[Name]','field':'Facts[Amount]','label':'Amount by area'},Registry())
         self.assertEqual(next(a for a in p['pivotAssignments'] if a['id']=='Area[Name]')['bucketId'],'axis')
 
-    def test_non_sum_aggregations_use_product_names_and_prefixes(self):
+    def test_non_sum_aggregations_use_public_names_and_prefixes(self):
         m,_=model_spec()
-        for alias,name in (('avg','average'),('min','minimum'),('max','maximum'),('minimum','minimum'),('sum','sum')):
+        for alias,name in (('avg','average'),('minimum','min'),('maximum','max'),('min','min'),('sum','sum')):
             with self.subTest(alias=alias):
                 registry=Registry();a=semantic_value(m,'Facts[Amount]',registry,aggregation=alias)
                 self.assertEqual(a['aggregationType'],name)
                 self.assertEqual(a['measureGuid'],str(xxh3(name.upper()+'__Facts[Amount]')))
+
+    def test_source_aggregation_vocabulary_is_the_bundled_public_enum(self):
+        from runtime.construct import schema
+        from runtime.identity import SOURCE_AGGREGATIONS
+        from runtime.validate import Schemas
+        doc=Schemas().docs[schema('Planning/Properties')]
+        enum=doc['definitions']['PivotAssignment']['properties']['aggregationType']['enum']
+        self.assertEqual(SOURCE_AGGREGATIONS,set(enum))
+
+    def test_validate_plan_rejects_an_aggregation_outside_the_public_enum(self):
+        m,s=model_spec()
+        result=build_application(m,s)
+        key=next(k for k in result['raw'] if k.endswith('/properties.json')
+                 and 'manage_measures' in result['raw'][k]['properties'].get('visualState',{}))
+        amount=next(x for x in result['raw'][key]['properties']['pivotAssignments'] if x['id']=='Facts[Amount]')
+        self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
+        amount['aggregationType']='maximum'
+        with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
+        amount['aggregationType']='sum'
+        self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
+
+    def test_validate_plan_rejects_a_nested_filter_aggregation_outside_the_enum(self):
+        m,s=model_spec()
+        result=build_application(m,s)
+        nested=[a for o in result['raw'].values() if isinstance(o.get('properties'),dict)
+                for reg in (o['properties'].get('superFilterAssignments') or [])
+                for a in (reg.get('pivotAssignments') or []) if a.get('aggregationType')=='sum']
+        self.assertTrue(nested,'Filter cards must carry their field assignment')
+        assignment=nested[0]
+        assignment['aggregationType']='maximum'
+        with self.assertRaisesRegex(ValueError,'aggregationType'):validate_plan(result['raw'])
+        assignment['aggregationType']='max'
+        self.assertEqual(validate_plan(result['raw'])['status'],'passed-structural-invariants')
 
     def test_grouping_and_dax_are_not_reaggregated(self):
         m,_=model_spec();a=field(m,'Area[Code]','rows',0)

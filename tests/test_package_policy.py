@@ -72,7 +72,15 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".yml", ".yaml", ".txt", ".cjs", ".js"}
 # Attributes now survive scope analysis and require matching content; transport distinguishes
 # an explicitly excluded Fabric host. Unrequested empty InfoBridge parts and their schema
 # bypass are removed. No module, command or route was added.
-RUNTIME_CEILINGS = {"modules": 75, "lines": 10399, "subcommands": 49}
+# +6 lines: the published aggregation names are the ones the bundled Planning/Properties schema
+# enumerates, so aliases now fold toward min/max instead of away from them, and validate_plan refuses
+# an assignment whose aggregationType is outside that enum instead of importing an unreconcilable ID.
+# +6 lines: validate_plan's enum check now also covers the assignments a filter card nests in
+# superFilterAssignments, which the bundled schema declares as the same PivotAssignment definition (+3,
+# the citation included). The published five-name set moved to runtime.identity.SOURCE_AGGREGATIONS so
+# four modules stop restating the tuple (-1, name length is free), and the bridge-consumer guard now
+# records why it stays narrower than that enum (+2).
+RUNTIME_CEILINGS = {"modules": 75, "lines": 10411, "subcommands": 49}
 
 
 def cli_subcommands():

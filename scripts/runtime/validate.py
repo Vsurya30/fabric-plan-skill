@@ -5,7 +5,7 @@ keywords fail closed; annotation/default fields do not construct application sta
 import re, uuid, urllib.parse, decimal, copy, json
 from pathlib import Path
 from .codec import load,sha,pointer_get,dumps
-from .identity import native_id
+from .identity import SOURCE_AGGREGATIONS,native_id
 from .construct import acyclic,schema
 from .paths import ASSETS
 class SchemaGap(ValueError): pass
@@ -254,6 +254,13 @@ def validate_plan(raw):
             found=folded.get((p+'properties.json').casefold())
             if found: p=found[:len(found)-len('properties.json')]
             if p+'properties.json' not in raw: raise ValueError('Missing visual properties')
+            # The bundled Planning/Properties schema declares aggregationType on PivotAssignment,
+            # which a filter card nests inside superFilterAssignments. An alias outside the enum
+            # cannot be reconciled with the measure identity its name hashed.
+            vprops=(raw[p+'properties.json'].get('properties') or {})
+            for a in [*(vprops.get('pivotAssignments') or []),
+                      *(x for reg in (vprops.get('superFilterAssignments') or []) for x in (reg.get('pivotAssignments') or []))]:
+                if a.get('aggregationType') is not None and a['aggregationType'] not in SOURCE_AGGREGATIONS: raise ValueError('aggregationType is outside the public enum: '+str(a['aggregationType']))
             if v['visualType']=='PLANNING':
                 for companion in (p+'dataInput.json',base+'commentSettings.json'):
                     if companion not in raw: raise ValueError('Missing Planning companion '+companion)

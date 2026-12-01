@@ -4,7 +4,7 @@ Fabric SQL sqlPk or OneLake's current query id qualifies output field ids.
 Output ids are lossless strings (u64 or generated ids).
 """
 import copy
-from .identity import xxh3,product_aggregation
+from .identity import xxh3,product_aggregation,SOURCE_AGGREGATIONS
 
 def binding_query_id(query):
     """Use the actual registry domain; never invent a numeric OneLake key."""
@@ -64,7 +64,7 @@ def resolve_assignment(assignment,query,*,expected_output_id):
     # registry supplies source ownership; do not force a source into queryId.
     a.pop('infoBridgeSourceId',None);a.pop('infoBridgeSourceGuid',None)
     aggregation=product_aggregation(a.get('aggregationType'))
-    if a.get('columnType')!='Measure' and aggregation not in ('sum','minimum','maximum','count','average'):
+    if a.get('columnType')!='Measure' and aggregation not in SOURCE_AGGREGATIONS:
         raise ValueError('Explicit aggregation required')
     if a.get('columnType')!='Measure':a['aggregationType']=aggregation
     key=f['id'] if a['columnType']=='Measure' else aggregation.upper()+'__'+f['id']

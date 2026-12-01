@@ -87,9 +87,13 @@ def native_id(value):
     if not isinstance(value,str) or not re.fullmatch(r'0|[1-9][0-9]*',value) or int(value)>MASK:
         raise ValueError('Native Id must be a decimal u64 string')
     return value
-AGGREGATION_ALIASES={'avg':'average','min':'minimum','max':'maximum'}
+# The published source-aggregation vocabulary, exactly the names the bundled Planning/Properties
+# schema enumerates on PivotAssignment. Aliases fold toward these names, never away. The PascalCase
+# grid-total sets in runtime.pivots and runtime.planning_features are a different domain.
+SOURCE_AGGREGATIONS={'sum','average','min','max','count'}
+AGGREGATION_ALIASES={'avg':'average','minimum':'min','maximum':'max'}
 def product_aggregation(value):
-    """The product's pivot aggregation name: avg, min and max become average, minimum and maximum."""
+    """The published aggregation name for an alias: avg becomes average, maximum becomes max."""
     return AGGREGATION_ALIASES.get(value,value) if isinstance(value,str) else value
 def new_native_id(taken):
     """A random nonzero decimal u64 string that is not in ``taken``."""
