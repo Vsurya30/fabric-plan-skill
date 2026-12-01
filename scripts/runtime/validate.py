@@ -7,6 +7,7 @@ from pathlib import Path
 from .codec import load,sha,pointer_get,dumps
 from .identity import native_id
 from .construct import acyclic,schema
+from .semantic_values import AGGREGATIONS
 from .paths import ASSETS
 class SchemaGap(ValueError): pass
 class Invalid(ValueError): pass
@@ -254,6 +255,10 @@ def validate_plan(raw):
             found=folded.get((p+'properties.json').casefold())
             if found: p=found[:len(found)-len('properties.json')]
             if p+'properties.json' not in raw: raise ValueError('Missing visual properties')
+            # Enumerated by the bundled Planning/Properties schema; an alias here cannot be
+            # reconciled with the measure identity its name hashed.
+            for a in (raw[p+'properties.json'].get('properties') or {}).get('pivotAssignments',[]):
+                if a.get('aggregationType') is not None and a['aggregationType'] not in AGGREGATIONS: raise ValueError('aggregationType is outside the public enum: '+str(a['aggregationType']))
             if v['visualType']=='PLANNING':
                 for companion in (p+'dataInput.json',base+'commentSettings.json'):
                     if companion not in raw: raise ValueError('Missing Planning companion '+companion)

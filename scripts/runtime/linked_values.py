@@ -16,7 +16,7 @@ def value_assignment(model,key,registry,*,query_fields=(),bucket='ameasure',orde
     if not key.startswith(f['queryId']+'[') or not key.endswith(']'):
         raise ValueError('Query and qualified output identity disagree')
     method=product_aggregation(aggregation or 'sum')
-    if method not in ('sum','minimum','maximum','count','average'):raise ValueError('Explicit supported query aggregation required')
+    if method not in ('sum','min','max','count','average'):raise ValueError('Explicit supported query aggregation required')
     mid=registry.semantic(key,'Column',method)
     f={k:f[k] for k in required}
     f.update(aggregationType=method,measureGuid=mid,bucketId=bucket,order=order,

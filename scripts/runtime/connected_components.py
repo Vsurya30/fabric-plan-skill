@@ -51,7 +51,7 @@ def bridge_consumer(field, visual_id, measure_id, label, *, order=0, aggregation
     if field['columnType']!='Column' or field['dataType'] not in ('Double','Int64','Decimal'): raise ValueError('Numeric InfoBridge output required')
     if not isinstance(visual_id,str) or not visual_id.strip() or not isinstance(label,str) or not label.strip() or isinstance(order,bool) or not isinstance(order,int) or order<0: raise ValueError('Destination visual/label/order required')
     aggregation=product_aggregation(aggregation)
-    if aggregation not in ('sum','minimum','maximum','average'): raise ValueError('Unverified consumer aggregation')
+    if aggregation not in ('sum','min','max','average'): raise ValueError('Unverified consumer aggregation')
     assignment={k:copy.deepcopy(field[k]) for k in required}
     assignment.update(aggregationType=aggregation,bucketId='ameasure',customName=label,customSource=True,
         dataRoleType='Measure',distinctValueCount=None,formatString=field.get('formatString',''),isFlatHierarchy=False,
@@ -61,7 +61,7 @@ def bridge_consumer(field, visual_id, measure_id, label, *, order=0, aggregation
     record={'boundToFilterContext':10,'columnMeta':{'data_type':'Number','description':None,'id':measure_id,
           'label':label,'name':label,'measure_type':{'Native':{'measure_role':'ACMeasure'}}},
           'dataInputType':6,'description':None,'measureGuid':measure_id,'name':label,'visualId':visual_id}
-    native_aggregation={'sum':'Sum','minimum':'Min','maximum':'Max','average':'Average'}[aggregation]
+    native_aggregation={'sum':'Sum','min':'Min','max':'Max','average':'Average'}[aggregation]
     return {'assignment':assignment,'dataInputColumn':record,
         'manageMeasure':{'id':measure_id,'label':label,'order':order,'visible':True},
         'measureAggregation':{measure_id:{'row':native_aggregation,'column':native_aggregation}},

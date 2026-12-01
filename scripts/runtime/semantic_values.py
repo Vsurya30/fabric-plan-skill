@@ -6,7 +6,7 @@ Use this for new bindings; never rehash existing persisted measure identities.
 from .identity import product_aggregation
 
 NUMERIC = {'Int64', 'Double', 'Decimal'}
-AGGREGATIONS = {'sum', 'average', 'minimum', 'maximum', 'count'}
+AGGREGATIONS = {'sum', 'average', 'min', 'max', 'count'}
 
 
 def source_aggregation(value=None):

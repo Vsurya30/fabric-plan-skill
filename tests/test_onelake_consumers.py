@@ -4,7 +4,7 @@ from pathlib import Path
 from runtime.codec import load
 from runtime.consumer_bindings import output_catalog,numeric_output_fields,resolve_assignment,assert_resolved,binding_query_id
 
-from runtime.identity import Registry
+from runtime.identity import Registry,xxh3
 from runtime.linked_values import value_assignment
 from runtime.planning_presentation import build_application
 ROOT=Path(__file__).resolve().parents[1]
@@ -16,6 +16,11 @@ class OneLakeConsumers(unittest.TestCase):
         for value in ('',False,'Qfake',3.5):
             q={**self.query(),'sqlPk':value}
             with self.assertRaises(ValueError):binding_query_id(q)
+    def test_query_output_aggregation_uses_public_enum_names(self):
+        q=self.query();f=numeric_output_fields(q)[0]
+        a=value_assignment({'fields':[]},f['id'],Registry(),query_fields=[f],aggregation='maximum')
+        self.assertEqual(a['aggregationType'],'max')
+        self.assertEqual(a['measureGuid'],str(xxh3('MAX__'+f['id'])))
     def test_current_output_identity_required_and_empty_selection_respected(self):
         q=self.query();f=numeric_output_fields(q)[0];a=value_assignment({'fields':[]},f['id'],Registry(),query_fields=[f])
         self.assertEqual(assert_resolved(a,q)['binding'],'matched-current-query-output')
