@@ -74,6 +74,19 @@ class ConstructionTests(unittest.TestCase):
     def test_nonfinance_no_unrequested_features(self):
         b=build(model(),load(ROOT/'assets/fixtures/capacity-spec.json')); self.assertEqual(len(b['identities']),1)
         self.assertNotIn('connectedPlanning/infobridge.json',b['raw']); self.assertNotIn('bookmarks',b['raw']['planProperties.json']['properties'])
+    def test_infobridge_is_schema_checked_without_an_empty_graph_exception(self):
+        path='connectedPlanning/infobridge.json'
+        for graph in (None, [], {'sources':[]}, {**portable([],[]),'$schema':schema('Definition')},
+                      portable([],[]), {**portable([],[]),'queryGroups':'invalid'},
+                      {**portable([],[]),'sources':[{'name':'Requested connection','type':'UNKNOWN'}]}):
+            with self.subTest(graph=graph):
+                row,=schema_report({path:graph})
+                self.assertEqual(row['status'],'schema-conflict')
+                with self.assertRaisesRegex(ValueError,'PUBLIC_SCHEMA_VALIDATION'):
+                    require_public_schema_acceptance({path:graph})
+        graph={**portable([],[]),'sources':[{'name':'Requested connection','type':'PLANNING'}]}
+        row,=schema_report({path:graph})
+        self.assertEqual(row['status'],'passed-public-schema')
     def test_unknown_model_field(self):
         s=finance(); s['sheets'][0]['rows'][0]='Imaginary[Field]'
         with self.assertRaises(ValueError): build(model(),s)
@@ -304,6 +317,10 @@ class TransportTests(unittest.TestCase):
                  adapter=lambda *args:self.fail('Credential sent outside Fabric'))
         with self.assertRaises(ValueError):
             c.request('GET','https://extra.invalid/next')
+    def test_explicit_allowed_hosts_cannot_exclude_fabric(self):
+        for allowed in ([], ['other.invalid']):
+            with self.subTest(allowed=allowed), self.assertRaisesRegex(ValueError,'explicitly allowed hosts'):
+                Client('https://api.fabric.microsoft.com/v1','TEST_TOKEN',allowed,self.tmp.name)
     def test_update_rechecks_changed_destination_without_submitting(self):
         from runtime.codec import pack,definition_hash
         from runtime.transport import plan_operation

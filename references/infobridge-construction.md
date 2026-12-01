@@ -26,6 +26,15 @@ Fabric's import needs every InfoBridge source to carry `sourceGuid` and
 `queries`, which the constructors write. An update replaces InfoBridge sources:
 any source the part doesn't list is deleted, so start from a fresh export.
 
+Ordinary Plan builds omit `connectedPlanning/infobridge.json`. Compose that part
+only for requested connected planning with resolved sources and queries. The pinned
+public schema requires at least one source: `sources: []` is a schema conflict,
+not a native extension, even if its schema declaration is missing or changed.
+Run definition validation before publishing; the public
+application publisher enforces both structural and pinned-schema checks before
+creating a client. These checks do not prove live API acceptance or propagation;
+retain the create receipt and a fresh saved-definition readback as separate evidence.
+
 ## Grain and aggregation invariants
 
 Each requested output is one query. The constructors emit `queryGroups: []`, and the

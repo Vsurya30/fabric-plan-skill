@@ -3,7 +3,6 @@ import copy, re, math
 from decimal import Decimal
 from .construct import guid, schema, acyclic
 from .bridge_identity import planning_catalog,include_measures as mapped_include_measures,check_planning_graph
-INFOBRIDGE_PATH='connectedPlanning/infobridge.json'
 GROUPS={'dimensions':'selectedDimensions','columns':'selectedColumns','measures':'selectedMeasures','dateColumns':'selectedDateColumns','hierarchyColumns':'selectedHierarchyColumns'}
 BUSINESS_GROUPS=('dimensions','columns','measures')
 def catalog_meta(catalog):

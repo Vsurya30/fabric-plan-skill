@@ -10,19 +10,20 @@ from .validate import validate_plan,require_public_schema_acceptance
 from .surfaces import home_item,home_layout
 from .home_fit import EVERYONE, home_content_matches, readable_home_layout, require_published_home
 
-SUPPORTED={'planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
+SUPPORTED={'planning.attributes','planning.anchor-measure','planning.conditional-formatting','planning.numeric','planning.formula','planning.native-measure','planning.forecast',
            'planning.pivots','planning.conditional-edit-policy','planning.dimension-id-mapping','planning.filter-context',
            'intelligence.slicers','intelligence.cards','intelligence.charts','intelligence.text','intelligence.embeds','intelligence.matrix','plan.theme','home.text','home.cards','home.visibility'}
 
 def publish_application(config,authored,run):
     """Publish a fully composed, reviewed application and return its delivery evidence."""
-    if not config.get('authorizedMutation'):
+    if config.get('authorizedMutation') is not True:
         raise ValueError('Current user authorization required')
     if not isinstance(config.get('name'),str) or not config['name'].strip():
         raise ValueError('The destination file needs a non-empty "name": the Plan display name')
     raw=authored['raw']
     if config['name']!=raw['definition.json']['workloadItemName']:
         raise ValueError('Creation name and authored Plan name differ')
+    require_public_schema_acceptance(raw)
     validate_plan(raw)
     from .public_alignment import check_placements
     dashboards=[check_placements(raw,d) for d in authored.get('dashboardIdentities',[])]
@@ -58,7 +59,7 @@ def publish_application(config,authored,run):
             home['error']=error
     else:
         home['persistence']='not-applicable'
-    return {'planId':plan,'home':home,'dashboards':dashboards,'import':created.get('status'),'phaseErrors':[]}
+    return {'planId':plan,'home':home,'dashboards':dashboards,'import':created.get('status')}
 
 def preflight(spec):
     requested=spec.get('requiredCapabilities')

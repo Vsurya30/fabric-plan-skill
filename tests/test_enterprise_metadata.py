@@ -2,6 +2,8 @@ import re
 import unittest
 from pathlib import Path
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,13 +17,11 @@ class EnterpriseMetadataTests(unittest.TestCase):
         self.assertIn("author: Lumel Technologies Inc.\n", manifest)
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         front = skill.split("---")[1]
-        skill_name = re.search(r"(?m)^name: (.*)$", front).group(1).strip()
-        skill_description = re.search(r"(?m)^description: (.*)$", front).group(1).strip()
-        manifest_name = re.search(r"(?m)^name: (.*)$", manifest).group(1).strip()
-        manifest_description = re.search(r"(?m)^description: (.*)$", manifest).group(1).strip()
-        self.assertEqual(manifest_name, skill_name)
+        metadata = yaml.safe_load(front)
+        manifest_metadata = yaml.safe_load(manifest)
+        self.assertEqual(manifest_metadata["name"], metadata["name"])
         self.assertTrue(
-            skill_description.startswith(manifest_description),
+            metadata["description"].startswith(manifest_metadata["description"]),
             "the manifest description must not drift from the SKILL.md trigger text",
         )
 
