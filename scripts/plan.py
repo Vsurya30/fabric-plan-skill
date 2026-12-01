@@ -344,7 +344,9 @@ def main():
         if args.action not in ('export','list','get'):
             if args.action in ('create','update'):
                 if not payload: raise ValueError('Full reviewed payload required')
-                validate_plan(unpack(payload))
+                raw=unpack(payload)
+                validate_plan(raw)
+                require_public_schema_acceptance(raw)
             if c.get('authorizedMutation') is not True: raise ValueError('Set authorizedMutation only from current user-authorized scope')
             if args.action=='update' and not c.get('baselineSha256'): raise ValueError('Update requires expected fresh baseline envelope hash')
         client=Client(c['apiBase'],c['tokenEnvironment'],c.get('allowedHosts'),Path(args.run)/'api')
